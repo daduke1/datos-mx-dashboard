@@ -24,6 +24,7 @@ select
     series.serie_id,
     series.clave,
     series.nombre,
+    series.fuente,
     series.unidad,
     series.frecuencia,
     ultimos.fecha,

@@ -6,7 +6,7 @@ instalar:  ## Crea el entorno e instala todo
 demo:  ## Corre el pipeline con datos de ejemplo, sin token
 	uv run datos-mx demo
 
-todo:  ## Corre el pipeline con datos reales (necesita BANXICO_TOKEN en .env)
+todo:  ## Corre el pipeline con datos reales (necesita BANXICO_TOKEN e INEGI_TOKEN en .env)
 	uv run --env-file .env datos-mx todo
 
 historia:  ## Carga toda la historia desde 1969

@@ -1,12 +1,12 @@
 # Datos México
 
-Pipeline de datos públicos de México, de la fuente al dashboard. Esta primera
-versión cubre al Banco de México: tipo de cambio FIX, tasas de interés e
-inflación.
+Pipeline de datos públicos de México, de la fuente al dashboard. Cubre al Banco
+de México (tipo de cambio FIX, tasas de interés e inflación) y al INEGI (PIB,
+actividad económica y desocupación).
 
 ```
 API de Banxico ──> Bronze ──────────> Silver ───────────> Gold ──────────> Dashboard
-  (SIE REST)       JSON original      tipado, sin          tablas para      página
+API del INEGI  ──┘ JSON original      tipado, sin          tablas para      página
                    por fecha de       duplicados,          consultar        estática
                    ingesta            con tests            
                    └──── Python ────┘ └──────────── dbt + DuckDB ─────────┘
@@ -33,21 +33,26 @@ make demo         # corre el pipeline con una muestra incluida en el repositorio
 make dashboard    # abre http://localhost:8000
 ```
 
-`make demo` carga en bronze una respuesta de ejemplo (datos reales de Banxico de
-octubre de 2024 a diciembre de 2026), corre dbt con sus 46 tests y genera el
-archivo que lee el dashboard.
+`make demo` carga en bronze dos respuestas de ejemplo (datos reales de Banxico
+de octubre de 2024 a diciembre de 2026 y las series completas del INEGI), corre
+dbt con sus 73 tests y genera el archivo que lee el dashboard.
 
 ## Con datos reales
 
-1. Genera tu token en <https://www.banxico.org.mx/SieAPIRest/service/v1/token>.
-2. Copia `.env.example` como `.env` y pega ahí el token. Ese archivo está en
-   `.gitignore`: nunca se sube al repositorio.
+1. Genera tu token de Banxico en <https://www.banxico.org.mx/SieAPIRest/service/v1/token>
+   y solicita el del INEGI en <https://www.inegi.org.mx/servicios/api-indicadores/>
+   (llega por correo).
+2. Copia `.env.example` como `.env` y pega ahí los dos tokens (`BANXICO_TOKEN` e
+   `INEGI_TOKEN`). Ese archivo está en `.gitignore`: nunca se sube al repositorio.
 3. Corre:
 
 ```bash
 make historia     # una vez: toda la historia desde 1969
 make todo         # después: los últimos 45 días
 ```
+
+El rango de fechas solo aplica a Banxico. El API del INEGI no acepta rango, así
+que cada corrida baja sus series completas.
 
 Para otro rango: `uv run --env-file .env datos-mx todo --desde 2020-01-01 --hasta 2020-12-31`.
 
@@ -62,7 +67,8 @@ make airflow      # abre http://localhost:8080
 
 El usuario es `admin` y la contraseña aparece en los logs la primera vez. El DAG
 `banxico_diario` corre de lunes a viernes a las 13:00, hora de la Ciudad de
-México, con tres tareas: `ingestar`, `transformar` y `exportar`.
+México. Las tareas `ingestar` (Banxico) e `ingestar_inegi` corren en paralelo y
+después siguen `transformar` y `exportar`.
 
 Para recargar un periodo pasado se usa un backfill. Cada corrida vuelve a pedir
 su ventana de 45 días y reemplaza sus propios archivos, así que repetirlo no
@@ -78,8 +84,10 @@ docker compose exec airflow airflow backfill create \
 - **Bronze** (`data/bronze/`): la respuesta del API tal cual, en JSON, en una
   carpeta por fecha de ingesta. Si un día cambia la limpieza, se rehace desde
   aquí sin volver a consultar a Banxico.
-- **Silver** (`silver.stg_banxico__observaciones`): una fila por serie y fecha,
-  con tipos correctos y sin duplicados.
+- **Silver** (`silver.stg_banxico__observaciones` y
+  `silver.stg_inegi__observaciones`): una fila por serie y fecha, con tipos
+  correctos y sin duplicados. Dos modelos intermedios (`int_series__*`) juntan
+  las fuentes con las mismas columnas.
 - **Gold**:
   - `gold.dim_series`: el catálogo de series.
   - `gold.fct_series_economicas`: una fila por serie y periodo.
@@ -90,10 +98,14 @@ Para explorar los datos: `uv run python -c "import duckdb; duckdb.connect('data/
 
 ## Agregar una serie
 
-Agrega una fila a [`dbt/seeds/series_banxico.csv`](dbt/seeds/series_banxico.csv).
-Ese archivo es la única lista: Python lo lee para saber qué pedir y dbt lo carga
-como catálogo. Los identificadores se buscan en el
-[catálogo de series del SIE](https://www.banxico.org.mx/SieAPIRest/service/v1/doc/catalogoSeries).
+Agrega una fila a [`dbt/seeds/series_banxico.csv`](dbt/seeds/series_banxico.csv)
+o a [`dbt/seeds/series_inegi.csv`](dbt/seeds/series_inegi.csv). Esos archivos
+son la única lista: Python los lee para saber qué pedir y dbt los carga como
+catálogo. Los identificadores se buscan en el
+[catálogo de series del SIE](https://www.banxico.org.mx/SieAPIRest/service/v1/doc/catalogoSeries)
+y en el [Banco de Indicadores del INEGI](https://www.inegi.org.mx/app/indicadores/).
+En el INEGI hay varias claves por concepto (serie original, desestacionalizada y
+variaciones): revisa cuál necesitas.
 
 ## Tests
 
@@ -102,24 +114,27 @@ make test         # cliente del API, bronze y el pipeline completo
 make lint
 ```
 
-- **Tests de Python** (`tests/`): el cliente se prueba con respuestas simuladas,
-  sin tocar la red. Cubren el límite de consultas, los reintentos, que el token
-  no aparezca en errores ni en disco, y que reejecutar no duplique datos.
-- **Tests de dbt** (`dbt/`): 46 tests que corren en cada ejecución. Revisan
+- **Tests de Python** (`tests/`): los clientes se prueban con respuestas
+  simuladas, sin tocar la red. Cubren el límite de consultas, los reintentos,
+  que los tokens no aparezcan en errores, logs ni disco, y que reejecutar no
+  duplique datos.
+- **Tests de dbt** (`dbt/`): 73 tests que corren en cada ejecución. Revisan
   llaves únicas, nulos, valores permitidos, relaciones entre tablas, rangos
-  creíbles por serie y qué tan recientes son los datos.
+  creíbles por serie, qué tan recientes son los datos y que las fuentes
+  coincidan entre sí (el INPC del INEGI contra el que republica Banxico).
 - **CI**: en cada pull request, GitHub Actions corre el lint, los tests, el
   pipeline completo con la muestra y verifica que el DAG cargue en Airflow.
 
 ## Fuente y licencia de los datos
 
-Fuente: Banco de México, Sistema de Información Económica,
-<https://www.banxico.org.mx/SieInternet/>. Los valores se publican como los
-entrega el banco; las comparaciones contra el dato anterior y contra hace un año
-son cálculos propios.
+- Fuente: Banco de México, Sistema de Información Económica,
+  <https://www.banxico.org.mx/SieInternet/>.
+- Fuente: INEGI, Banco de Indicadores, <https://www.inegi.org.mx/app/indicadores/>.
+
+Los valores se publican como los entrega cada fuente; las comparaciones contra
+el dato anterior y contra hace un año son cálculos propios.
 
 ## Lo que sigue
 
-1. Indicadores de INEGI sobre la misma base.
-2. Contratos de ComprasMX y establecimientos del DENUE.
-3. Clasificación de contratos con Claude y un agente que cite sus fuentes.
+1. Contratos de ComprasMX y establecimientos del DENUE.
+2. Clasificación de contratos con Claude y un agente que cite sus fuentes.

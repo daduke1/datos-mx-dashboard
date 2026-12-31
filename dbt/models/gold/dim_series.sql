@@ -1,10 +1,10 @@
--- Gold: el catálogo que mantenemos a mano (seeds/series_banxico.csv) más lo
--- que los datos dicen de cada serie. El join es interno a propósito: una serie
+-- Gold: los catálogos que mantenemos a mano (seeds/series_*.csv) más lo que
+-- los datos dicen de cada serie. El join es interno a propósito: una serie
 -- solo aparece cuando ya tiene datos.
 
 with catalogo as (
 
-    select * from {{ ref('series_banxico') }}
+    select * from {{ ref('int_series__catalogo') }}
 
 ),
 
@@ -12,11 +12,11 @@ observado as (
 
     select
         serie_id,
-        max_by(titulo_banxico, ingerido_en) as titulo_fuente,
+        max_by(titulo_fuente, ingerido_en) as titulo_fuente,
         min(fecha) as fecha_inicio,
         max(fecha) as fecha_fin,
         count(*) as observaciones
-    from {{ ref('stg_banxico__observaciones') }}
+    from {{ ref('int_series__observaciones') }}
     where valor is not null
     group by serie_id
 
@@ -26,7 +26,7 @@ select
     catalogo.serie_id,
     catalogo.clave,
     catalogo.nombre,
-    'banxico' as fuente,
+    catalogo.fuente,
     catalogo.categoria,
     catalogo.frecuencia,
     catalogo.unidad,

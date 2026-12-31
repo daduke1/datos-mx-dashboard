@@ -33,3 +33,63 @@ models:
       - name: archivo_origen
         description: Archivo de bronze de donde salió la fila, para rastrear su origen.
         data_tests: [not_null]
+
+  - name: stg_inegi__observaciones
+    description: >
+      Observaciones del INEGI tipadas y sin duplicados: una fila por indicador y
+      periodo, con la versión más reciente que se haya ingerido.
+    data_tests:
+      - unico_por_combinacion:
+          arguments:
+            columnas: [serie_id, fecha]
+    columns:
+      - name: serie_id
+        description: Clave del indicador en el Banco de Indicadores, por ejemplo 735879.
+        data_tests: [not_null]
+      - name: periodo
+        description: El periodo como lo entrega el INEGI, por ejemplo 2026/03.
+        data_tests: [not_null]
+      - name: fecha
+        description: Primer día del periodo (mes, trimestre o año).
+        data_tests: [not_null]
+      - name: valor
+        description: Valor numérico.
+      - name: valor_original
+        description: El valor como texto, tal como llegó del API.
+      - name: estatus
+        description: >
+          Código OBS_STATUS del INEGI sobre el estado de la cifra, tal como
+          llega. Su significado está en el catálogo CL_OBS_STATUS.
+      - name: actualizado_por_inegi
+        description: Fecha en que el INEGI actualizó el indicador (LASTUPDATE).
+        data_tests: [not_null]
+      - name: ingerido_en
+        description: Momento (UTC) en que se descargó esta versión del dato.
+        data_tests: [not_null]
+      - name: fecha_ingesta
+        description: Partición de bronze de la que salió la fila.
+        data_tests: [not_null]
+      - name: archivo_origen
+        description: Archivo de bronze de donde salió la fila, para rastrear su origen.
+        data_tests: [not_null]
+
+  - name: int_series__catalogo
+    description: Los catálogos de todas las fuentes juntos, una fila por serie.
+    columns:
+      - name: serie_id
+        data_tests: [unique, not_null]
+      - name: clave
+        description: Debe ser única entre todas las fuentes, no solo dentro de una.
+        data_tests: [unique, not_null]
+      - name: dias_tolerancia
+        data_tests: [not_null]
+
+  - name: int_series__observaciones
+    description: Las observaciones de todas las fuentes con las mismas columnas.
+    data_tests:
+      - unico_por_combinacion:
+          arguments:
+            columnas: [serie_id, fecha]
+    columns:
+      - name: fuente
+        data_tests: [not_null]

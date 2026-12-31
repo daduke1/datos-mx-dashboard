@@ -1,0 +1,6 @@
+serie_id,clave,nombre,categoria,frecuencia,unidad,valor_minimo,valor_maximo,dias_tolerancia
+735879,pib_real,PIB a precios de 2018,actividad_economica,trimestral,millones de pesos de 2018,1000000,100000000,250
+735904,pib_variacion_anual,Crecimiento anual del PIB,actividad_economica,trimestral,% anual,-30,30,250
+737121,igae,Indicador Global de la Actividad Económica (IGAE),actividad_economica,mensual,índice (2018 = 100),10,300,120
+444612,tasa_desocupacion,Tasa de desocupación,empleo,mensual,% de la PEA,0,30,90
+910392,inpc_inegi,INPC índice general (INEGI),inflacion,mensual,índice (2Q jul 2018 = 100),0,1000,75

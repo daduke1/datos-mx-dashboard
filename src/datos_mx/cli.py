@@ -11,6 +11,7 @@ from datos_mx import pipeline
 from datos_mx.config import get_settings
 
 SAMPLE = Path("tests") / "fixtures" / "banxico_muestra.json"
+INEGI_SAMPLE = Path("tests") / "fixtures" / "inegi_muestra.json"
 
 
 def _add_range(parser: argparse.ArgumentParser) -> None:
@@ -34,7 +35,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="datos-mx", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    _add_range(commands.add_parser("ingestar", help="Descarga de Banxico a bronze"))
+    _add_range(commands.add_parser("ingestar", help="Descarga de Banxico y del INEGI a bronze"))
     commands.add_parser("transformar", help="Corre dbt: silver, gold y tests")
     commands.add_parser("exportar", help="Genera el JSON que lee el dashboard")
     _add_range(commands.add_parser("todo", help="Ingestar, transformar y exportar"))
@@ -46,8 +47,11 @@ def main(argv: list[str] | None = None) -> None:
     if args.command in ("ingestar", "todo"):
         start, end = _resolve_range(args)
         pipeline.ingest_banxico(start, end)
+        # El INEGI no acepta rango: siempre se baja la serie completa.
+        pipeline.ingest_inegi()
     if args.command == "demo":
         pipeline.load_sample(get_settings().home / SAMPLE)
+        pipeline.load_inegi_sample(get_settings().home / INEGI_SAMPLE)
     if args.command in ("transformar", "todo", "demo"):
         pipeline.run_dbt()
     if args.command in ("exportar", "todo", "demo"):
