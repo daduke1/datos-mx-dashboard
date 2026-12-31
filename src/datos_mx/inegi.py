@@ -125,7 +125,8 @@ class InegiClient:
             )
 
     def _public_url(self, path: str) -> str:
-        return f"{self._http.base_url}{path.format(token=TOKEN_PLACEHOLDER)}"
+        base = str(self._http.base_url).rstrip("/")
+        return f"{base}{path.format(token=TOKEN_PLACEHOLDER)}"
 
     def _redact(self, text: str) -> str:
         return text.replace(self._token, TOKEN_PLACEHOLDER) if self._token else text

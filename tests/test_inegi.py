@@ -47,7 +47,9 @@ def test_arma_la_direccion_con_el_token_y_lo_oculta_en_la_respuesta(inegi_sample
     )
     # Lo que sale del cliente (y termina en bronze) nunca trae el token.
     assert TOKEN not in response.url
-    assert response.url.endswith("/BIE-BISE/2.0/<token>?type=json")
+    assert response.url == (
+        "https://inegi.test/api/INDICATOR/735879,444612/es/00/false/BIE-BISE/2.0/<token>?type=json"
+    )
     assert response.body == inegi_sample_body
 
 
