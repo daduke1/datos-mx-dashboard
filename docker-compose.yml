@@ -1,0 +1,31 @@
+# Airflow local para aprender y desarrollar: un solo contenedor en modo
+# "standalone" (API, scheduler y procesador de DAGs juntos, con SQLite).
+# En producción cada componente iría en su propio contenedor, con Postgres.
+#
+#   cp .env.example .env    # y pon tu token
+#   docker compose up --build
+#   Abre http://localhost:8080. El usuario es "admin" y la contraseña aparece
+#   en los logs del contenedor la primera vez que arranca.
+
+services:
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    command: standalone
+    # En Linux, para que los archivos de ./data queden a tu nombre:
+    #   echo "AIRFLOW_UID=$(id -u)" >> .env
+    user: "${AIRFLOW_UID:-50000}:0"
+    ports:
+      - "8080:8080"
+    environment:
+      # El token llega del archivo .env, que no se versiona.
+      BANXICO_TOKEN: ${BANXICO_TOKEN:?Falta BANXICO_TOKEN en el archivo .env}
+    volumes:
+      # Código montado desde tu máquina: los cambios se ven sin reconstruir.
+      - ./dags:/opt/airflow/proyecto/dags
+      - ./dbt:/opt/airflow/proyecto/dbt
+      - ./src:/opt/airflow/proyecto/src
+      # Datos y dashboard quedan en tu máquina, fuera del contenedor.
+      - ./data:/opt/airflow/proyecto/data
+      - ./dashboard:/opt/airflow/proyecto/dashboard

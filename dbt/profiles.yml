@@ -1,0 +1,10 @@
+# Este perfil no tiene secretos: DuckDB es un archivo local y no pide
+# contraseña. Por eso sí se puede versionar.
+datos_mx:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('DATOS_MX_WAREHOUSE', '../data/warehouse.duckdb') }}"
+      schema: main
+      threads: 4

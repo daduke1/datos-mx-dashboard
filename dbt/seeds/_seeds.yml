@@ -1,0 +1,19 @@
+version: 2
+
+seeds:
+  - name: series_banxico
+    description: >
+      Las series de Banxico que ingiere el proyecto. Es la única lista: el
+      código de Python la lee para saber qué pedir al API. Para agregar una
+      serie basta con agregar una fila.
+    columns:
+      - name: serie_id
+        description: Identificador en el SIE. Se busca en https://www.banxico.org.mx/SieAPIRest/service/v1/doc/catalogoSeries
+        data_tests: [unique, not_null]
+      - name: clave
+        data_tests: [unique, not_null]
+      - name: valor_minimo
+        description: Límite inferior de valores creíbles, para el test de rango.
+        data_tests: [not_null]
+      - name: valor_maximo
+        data_tests: [not_null]

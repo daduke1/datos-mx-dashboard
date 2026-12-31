@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Indicadores económicos de México</title>
+  <meta name="description" content="Tipo de cambio, tasas de interés e inflación de México con datos del Banco de México.">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main class="pagina">
+    <header class="encabezado">
+      <h1>Indicadores económicos de México</h1>
+      <p class="bajada">Tipo de cambio, tasas de interés e inflación con datos del Banco de México.
+        <span id="actualizado"></span></p>
+    </header>
+
+    <p id="aviso" class="aviso" hidden></p>
+
+    <section id="tarjetas" class="tarjetas" aria-label="Últimos datos"></section>
+
+    <div class="filtros" role="radiogroup" aria-label="Periodo">
+      <span class="filtros-etiqueta" aria-hidden="true">Periodo</span>
+      <label><input type="radio" name="periodo" value="1"><span>1 año</span></label>
+      <label><input type="radio" name="periodo" value="5" checked><span>5 años</span></label>
+      <label><input type="radio" name="periodo" value="10"><span>10 años</span></label>
+      <label><input type="radio" name="periodo" value="0"><span>Todo</span></label>
+    </div>
+
+    <section id="graficas" class="graficas"></section>
+
+    <footer class="pie">
+      <p><strong>Fuente:</strong> Banco de México, Sistema de Información Económica,
+        <a href="https://www.banxico.org.mx/SieInternet/">www.banxico.org.mx</a>.
+        Los datos se muestran como los publica el banco; las comparaciones contra el dato
+        anterior y contra hace un año son cálculos propios.</p>
+      <p>Los datos pasan por un pipeline con Airflow, dbt y DuckDB.
+        <a href="https://github.com/daduke1/datos-mx-dashboard">Código en GitHub</a>.</p>
+    </footer>
+  </main>
+  <div id="tooltip" class="tooltip" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

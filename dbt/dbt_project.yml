@@ -1,0 +1,31 @@
+name: datos_mx
+version: "0.1.0"
+profile: datos_mx
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+clean-targets: ["target", "dbt_packages"]
+
+# Cada capa vive en su propio esquema de DuckDB.
+models:
+  datos_mx:
+    silver:
+      +schema: silver
+      +materialized: table
+    gold:
+      +schema: gold
+      +materialized: table
+
+seeds:
+  datos_mx:
+    +schema: catalogos
+    series_banxico:
+      +column_types:
+        valor_minimo: double
+        valor_maximo: double
+
+flags:
+  # No enviar estadísticas de uso a dbt Labs.
+  send_anonymous_usage_stats: false

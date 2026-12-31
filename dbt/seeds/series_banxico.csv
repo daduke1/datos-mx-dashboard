@@ -1,0 +1,8 @@
+serie_id,clave,nombre,categoria,frecuencia,unidad,valor_minimo,valor_maximo
+SF43718,fix,Tipo de cambio FIX,tipo_de_cambio,diaria,pesos por dólar,1,100
+SF61745,tasa_objetivo,Tasa objetivo de Banxico,tasas,diaria,% anual,0,50
+SF43783,tiie_28,TIIE a 28 días,tasas,diaria,% anual,0,150
+SF331451,tiie_fondeo,TIIE de fondeo a un día,tasas,diaria,% anual,0,50
+SP1,inpc,INPC índice general,inflacion,mensual,índice (2Q jul 2018 = 100),0,1000
+SP30578,inflacion_anual,Inflación general anual,inflacion,mensual,% anual,-5,200
+SP74662,inflacion_subyacente_anual,Inflación subyacente anual,inflacion,mensual,% anual,-5,200

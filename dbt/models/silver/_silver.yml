@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: stg_banxico__observaciones
+    description: >
+      Observaciones de Banxico tipadas y sin duplicados: una fila por serie y
+      fecha, con la versión más reciente que se haya ingerido.
+    data_tests:
+      - unico_por_combinacion:
+          arguments:
+            columnas: [serie_id, fecha]
+    columns:
+      - name: serie_id
+        description: Identificador de la serie en el SIE, por ejemplo SF43718.
+        data_tests: [not_null]
+      - name: fecha
+        description: >
+          Fecha de la observación. En las series mensuales es el primer día del mes.
+        data_tests: [not_null]
+      - name: valor
+        description: Valor numérico. Es nulo cuando Banxico reporta "N/E" (no existe).
+      - name: valor_original
+        description: El valor como texto, tal como llegó del API.
+        data_tests: [not_null]
+      - name: titulo_banxico
+        description: Título de la serie según Banxico.
+      - name: ingerido_en
+        description: Momento (UTC) en que se descargó esta versión del dato.
+        data_tests: [not_null]
+      - name: fecha_ingesta
+        description: Partición de bronze de la que salió la fila.
+        data_tests: [not_null]
+      - name: archivo_origen
+        description: Archivo de bronze de donde salió la fila, para rastrear su origen.
+        data_tests: [not_null]
