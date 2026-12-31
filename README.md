@@ -45,7 +45,7 @@ archivo que lee el dashboard.
 3. Corre:
 
 ```bash
-make historia     # una vez: toda la historia desde 1990
+make historia     # una vez: toda la historia desde 1969
 make todo         # después: los últimos 45 días
 ```
 

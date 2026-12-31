@@ -9,8 +9,8 @@ demo:  ## Corre el pipeline con datos de ejemplo, sin token
 todo:  ## Corre el pipeline con datos reales (necesita BANXICO_TOKEN en .env)
 	uv run --env-file .env datos-mx todo
 
-historia:  ## Carga toda la historia desde 1990
-	uv run --env-file .env datos-mx todo --desde 1990-01-01
+historia:  ## Carga toda la historia desde 1969
+	uv run --env-file .env datos-mx todo --desde 1969-01-01
 
 test:  ## Tests de Python
 	uv run pytest

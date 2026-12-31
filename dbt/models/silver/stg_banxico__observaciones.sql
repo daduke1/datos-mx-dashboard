@@ -37,7 +37,8 @@ observaciones as (
 
     select
         serie.idSerie as serie_id,
-        serie.titulo as titulo_banxico,
+        -- El título llega con espacios de sobra entre palabras.
+        regexp_replace(trim(serie.titulo), '\s+', ' ', 'g') as titulo_banxico,
         ingerido_en,
         fecha_ingesta,
         archivo_origen,
