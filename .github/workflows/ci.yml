@@ -34,6 +34,8 @@ jobs:
         run: uv run datos-mx demo
       - name: Revisar el archivo del dashboard
         run: uv run python -c "import json; d = json.load(open('dashboard/data/datos.json')); assert len(d['series']) == 7, d.keys()"
+      - name: Revisar el archivo de contratos
+        run: uv run python -c "import json; d = json.load(open('dashboard/data/contratos.json')); assert d['resumen'][0]['contratos'] == 302, d['resumen'][0]"
 
   dag:
     name: El DAG carga en Airflow

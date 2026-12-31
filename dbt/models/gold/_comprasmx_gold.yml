@@ -1,0 +1,143 @@
+version: 2
+
+models:
+  - name: fct_contratos
+    description: >
+      Tabla de hechos de contratos públicos: una fila por contrato y proveedor,
+      con el importe en su moneda, en pesos y en pesos constantes.
+    columns:
+      - name: contrato_id
+        description: Llave de la fila, derivada del código del contrato y del proveedor.
+        data_tests: [unique, not_null]
+      - name: codigo_contrato
+        data_tests: [not_null]
+      - name: proveedor_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_proveedores')
+                field: proveedor_id
+      - name: dependencia_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dependencias')
+                field: dependencia_id
+      - name: grupo_procedimiento
+        description: El tipo de procedimiento reducido a cinco grupos.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - Licitación pública
+                  - Invitación a tres
+                  - Adjudicación directa
+                  - Entre entes públicos
+                  - Otro o sin dato
+      - name: anio
+        description: Año de inicio del contrato según el archivo de la fuente.
+        data_tests: [not_null]
+      - name: importe
+        description: Importe en la moneda del contrato.
+        data_tests: [not_null]
+      - name: moneda
+        data_tests: [not_null]
+      - name: tipo_cambio_fix
+        description: FIX del día de inicio (o del día hábil anterior). Solo se usa si la moneda es USD.
+      - name: importe_mxn
+        description: >
+          Importe en pesos corrientes. Nulo si la moneda no es MXN ni USD, o si
+          falta el FIX de esa fecha.
+      - name: inpc
+        description: INPC del mes de inicio del contrato, o del último mes publicado.
+      - name: mes_base_inpc
+        description: Mes al que están llevados los pesos constantes (el último con INPC).
+      - name: importe_mxn_real
+        description: >
+          Importe en pesos constantes del mes base: importe_mxn por el INPC base
+          entre el INPC del mes del contrato.
+      - name: ingerido_en
+        data_tests: [not_null]
+
+  - name: dim_proveedores
+    description: >
+      Proveedores y contratistas, una fila por RFC. El RFC de las personas
+      físicas no se expone.
+    columns:
+      - name: proveedor_id
+        data_tests: [unique, not_null]
+      - name: rfc
+        description: RFC, solo de personas morales y proveedores extranjeros.
+        data_tests: [unique]
+      - name: tipo_persona
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [moral, fisica, extranjero]
+      - name: nombre
+        data_tests: [not_null]
+      - name: contratos
+        data_tests: [not_null]
+
+  - name: dim_dependencias
+    description: >
+      Instituciones y unidades compradoras, una fila por unidad compradora
+      dentro de su institución.
+    columns:
+      - name: dependencia_id
+        data_tests: [unique, not_null]
+      - name: clave_uc
+        data_tests: [not_null]
+      - name: clave_institucion
+        data_tests: [not_null]
+      - name: institucion
+        data_tests: [not_null]
+      - name: orden_gobierno
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [APF, GEM]
+
+  - name: rpt_contratos_mensual
+    description: Contratos e importes por mes de inicio y grupo de procedimiento.
+    data_tests:
+      - unico_por_combinacion:
+          arguments:
+            columnas: [mes, grupo_procedimiento]
+    columns:
+      - name: mes
+        data_tests: [not_null]
+      - name: contratos
+        data_tests: [not_null]
+
+  - name: rpt_contratos_por_institucion
+    description: Contratos e importe real por institución y año.
+    data_tests:
+      - unico_por_combinacion:
+          arguments:
+            columnas: [anio, clave_institucion]
+    columns:
+      - name: institucion
+        data_tests: [not_null]
+      - name: contratos
+        data_tests: [not_null]
+
+  - name: rpt_contratos_por_proveedor
+    description: Contratos e importe real por proveedor y año, sin personas físicas.
+    data_tests:
+      - unico_por_combinacion:
+          arguments:
+            columnas: [anio, proveedor_id]
+    columns:
+      - name: tipo_persona
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [moral, extranjero]
+      - name: nombre
+        data_tests: [not_null]

@@ -7,10 +7,11 @@ import logging
 from datetime import date
 from pathlib import Path
 
-from datos_mx import pipeline
+from datos_mx import comprasmx, pipeline
 from datos_mx.config import get_settings
 
 SAMPLE = Path("tests") / "fixtures" / "banxico_muestra.json"
+COMPRASMX_SAMPLE = Path("tests") / "fixtures" / "comprasmx"
 
 
 def _add_range(parser: argparse.ArgumentParser) -> None:
@@ -35,6 +36,12 @@ def main(argv: list[str] | None = None) -> None:
     commands = parser.add_subparsers(dest="command", required=True)
 
     _add_range(commands.add_parser("ingestar", help="Descarga de Banxico a bronze"))
+    contracts = commands.add_parser(
+        "comprasmx", help="Descarga los contratos de ComprasMX a bronze (unos 640 MB)"
+    )
+    contracts.add_argument(
+        "--anios", type=int, nargs="+", help="Años a bajar (por omisión, de 2020 a hoy)"
+    )
     commands.add_parser("transformar", help="Corre dbt: silver, gold y tests")
     commands.add_parser("exportar", help="Genera el JSON que lee el dashboard")
     _add_range(commands.add_parser("todo", help="Ingestar, transformar y exportar"))
@@ -46,12 +53,17 @@ def main(argv: list[str] | None = None) -> None:
     if args.command in ("ingestar", "todo"):
         start, end = _resolve_range(args)
         pipeline.ingest_banxico(start, end)
+    if args.command == "comprasmx":
+        comprasmx.ingest_contracts(args.anios)
+        comprasmx.convert_to_parquet()
     if args.command == "demo":
         pipeline.load_sample(get_settings().home / SAMPLE)
+        comprasmx.load_sample(get_settings().home / COMPRASMX_SAMPLE)
     if args.command in ("transformar", "todo", "demo"):
         pipeline.run_dbt()
     if args.command in ("exportar", "todo", "demo"):
         pipeline.export_dashboard_data()
+        comprasmx.export_dashboard_data()
 
 
 if __name__ == "__main__":

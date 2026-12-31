@@ -1,0 +1,29 @@
+/* Lo que la página de contratos agrega a estilo.css. */
+
+.bajada a { white-space: nowrap; }
+.filtros { margin-bottom: 16px; }
+
+.clave-cuadro { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.columna-activa { fill: var(--texto); opacity: 0.06; }
+
+/* Barras horizontales: nombre, barra y valor en una fila */
+.barras { list-style: none; margin: 14px 0 6px; padding: 0; display: grid; gap: 2px; }
+.barra-fila {
+  display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: 12px;
+  align-items: center; padding: 3px 6px; margin: 0 -6px; border-radius: 6px;
+}
+.barra-fila:hover, .barra-fila:focus-visible { background: var(--plano); outline: none; }
+.barra-fila:focus-visible { outline: 2px solid var(--serie-1); outline-offset: -2px; }
+.barra-nombre {
+  font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.barra-pista { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.barra-marca { height: 14px; border-radius: 0 4px 4px 0; background: var(--serie-1); min-width: 2px; }
+.barra-valor { font-size: 12px; color: var(--texto-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.tooltip-total { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--rejilla); }
+.tooltip-nombre { margin: 0 0 6px; font-weight: 600; max-width: 280px; }
+
+@media (max-width: 560px) {
+  .barra-fila { grid-template-columns: 1fr; gap: 2px; }
+}

@@ -1,0 +1,88 @@
+version: 2
+
+models:
+  - name: stg_comprasmx__contratos
+    description: >
+      Contratos de ComprasMX tipados y sin duplicados: una fila por contrato y
+      proveedor, con la versión más reciente que se haya ingerido. Aquí sí
+      está el RFC completo de todos los proveedores; en gold se oculta el de
+      las personas físicas.
+    data_tests:
+      - unico_por_combinacion:
+          arguments:
+            columnas: [codigo_contrato, rfc]
+    columns:
+      - name: codigo_contrato
+        description: Código que la plataforma asigna al contrato, por ejemplo C-2026-00029992.
+        data_tests: [not_null]
+      - name: rfc
+        description: RFC del proveedor o, si es extranjero, la clave que le asigna la plataforma.
+        data_tests: [not_null]
+      - name: codigo_expediente
+        description: Expediente del que salió el contrato.
+      - name: titulo_contrato
+        data_tests: [not_null]
+      - name: tipo_contratacion
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - ADQUISICIONES
+                  - SERVICIOS
+                  - OBRA PÚBLICA
+                  - SERVICIOS RELACIONADOS CON LA OBRA
+                  - ARRENDAMIENTOS
+      - name: ley
+        description: >
+          Ley que rige el contrato: LAASSP (adquisiciones), LOPSRM (obra
+          pública), CEEP o CREDEX (crédito externo).
+      - name: tipo_procedimiento
+        description: Procedimiento con su causa de excepción, tal como lo publica la fuente.
+      - name: fecha_inicio
+        description: Inicio del contrato. Nulo si la fecha capturada es imposible.
+      - name: fecha_fin
+      - name: fecha_publicacion
+        description: Cuándo se publicó el contrato en la plataforma. No siempre viene.
+      - name: importe
+        description: Importe del contrato ("Importe DRC") en su moneda original.
+        data_tests: [not_null]
+      - name: moneda
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [MXN, USD, EUR, CAD, GBP, JPY]
+              config:
+                severity: warn
+      - name: orden_gobierno
+        description: APF (administración pública federal) o GEM (gobiernos estatales y municipales).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [APF, GEM]
+      - name: clave_institucion
+        data_tests: [not_null]
+      - name: institucion
+        data_tests: [not_null]
+      - name: clave_uc
+        description: Clave de la unidad compradora.
+        data_tests: [not_null]
+      - name: proveedor
+        data_tests: [not_null]
+      - name: tipo_persona
+        description: moral (RFC de 12), fisica (RFC de 13) o extranjero.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [moral, fisica, extranjero]
+      - name: anio_archivo
+        description: Año del archivo de origen, que es el año de inicio del contrato.
+        data_tests: [not_null]
+      - name: archivo_origen
+        data_tests: [not_null]
+      - name: ingerido_en
+        description: Momento (UTC) en que se descargó el archivo de origen.
+        data_tests: [not_null]

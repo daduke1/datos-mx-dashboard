@@ -78,8 +78,8 @@ mismo que pidió entonces. Es lo que hace que los backfills sean seguros.
   son SQL estándar, así que la migración debería ser corta; queda pendiente.
 - **Silver se reconstruye completo** en cada corrida en vez de ser incremental.
   Con 30 mil filas tarda menos de un segundo, y un modelo incremental agrega
-  complejidad que aquí no paga. Cuando lleguen los contratos de ComprasMX
-  (cientos de miles de filas) habrá que revisarlo.
+  complejidad que aquí no paga. Con los contratos de ComprasMX se volvió a
+  medir: ver la decisión 16.
 
 ## 8. El catálogo de series es un CSV
 
@@ -116,6 +116,92 @@ librerías ni servidor.
 `tests/fixtures/banxico_muestra.json` tiene la forma exacta de la respuesta del
 API, con valores reales de Banxico. Sirve para los tests, para el CI y para que
 cualquiera pruebe el proyecto sin token (`make demo`).
+
+## 12. ComprasMX: una fuente de fotos completas, no de consultas por fecha
+
+ComprasMX no tiene API. Publica un CSV de contratos por año, y cada archivo es
+una foto completa que se regenera a diario. No manda `ETag` ni `Last-Modified`.
+
+- **Qué se hace:** cada corrida baja los siete archivos (640 MB, unos 20
+  segundos), calcula su sha256 y guarda en bronze solo los que cambiaron. El
+  original se guarda comprimido con gzip, que no pierde nada.
+- **Por qué todos los años:** el año del archivo es el año de inicio del
+  contrato, y los archivos de 2023 siguieron recibiendo publicaciones en 2026.
+- **A cambio:** no hay backfill. No se le puede pedir a la fuente "cómo estaba
+  el archivo el martes"; la historia existe solo desde que el pipeline empezó a
+  guardarla. La fecha lógica de Airflow solo decide la carpeta donde cae la
+  descarga.
+- **Idempotencia:** en bronze, un archivo idéntico al último guardado no se
+  vuelve a escribir. En silver queda una fila por contrato y proveedor, la de
+  la ingesta más reciente, igual que con Banxico.
+
+## 13. La codificación se arregla en Python y nada más
+
+Los archivos vienen en Windows-1252 con unos cuantos bytes que esa codificación
+no define, y DuckDB no los puede leer. Un paso de Python los convierte a
+Parquet en UTF-8 con todas las columnas como texto.
+
+- **Por qué no es "limpiar en Python":** el Parquet tiene las mismas filas y
+  los mismos textos que el CSV. Los tipos, los nombres finales y los duplicados
+  se resuelven en dbt, como en el resto del proyecto.
+- **Si la fuente cambia sus columnas, la conversión falla** con un mensaje que
+  dice cuál cambió. Es preferible a cargar importes corridos una columna.
+- **Lo que no se arregla:** 94 filas traen acentos ya rotos desde el origen
+  ("ESTÃNDAR"). Como a veces falta un byte, no hay forma segura de repararlos.
+
+## 14. Pesos constantes y tipo de cambio
+
+`fct_contratos` trae tres importes: el original, en pesos corrientes y en pesos
+constantes.
+
+- **Dólares a pesos** con el FIX del día de inicio del contrato. Si ese día no
+  hubo FIX (fin de semana o festivo) se usa el del día hábil anterior, con un
+  `ASOF JOIN`.
+- **Pesos constantes** con el INPC: importe por INPC del mes base entre INPC del
+  mes del contrato. El mes base es el último publicado, así que los montos se
+  leen "en pesos de hoy". Cambia cada mes; como gold se reconstruye completo,
+  toda la tabla queda en la misma base.
+- **Mejor nulo que engañoso:** si el FIX encontrado tiene más de 10 días o el
+  INPC más de 3 meses, no se usa. Eso pasa cuando falta cargar historia de
+  Banxico, y un test avisa.
+- **Lo que queda fuera:** 216 contratos en euros, libras, yenes y dólares
+  canadienses (0.04%) no se convierten, porque el FIX solo es peso-dólar.
+  Agregar esas series de Banxico al catálogo lo resolvería.
+
+## 15. Datos personales: el RFC de personas físicas no sale de silver
+
+Uno de cada cuatro contratos es con una persona física (47,605 personas). Su
+RFC es información pública, pero no hace falta para analizar el gasto.
+
+- **Silver** conserva el RFC completo, porque es la llave para quitar duplicados.
+- **Gold** solo expone el RFC de empresas. Un test de dbt falla si aparece un
+  RFC de 13 caracteres en `dim_proveedores`.
+- **El dashboard** no publica ningún RFC, y las personas físicas aparecen solo
+  sumadas, nunca por nombre. Un test de Python lo revisa sobre el JSON.
+- **Límite honesto:** `proveedor_id` es un hash del RFC para unir tablas. No es
+  anonimización: quien conozca un RFC puede calcular su hash.
+
+## 16. Silver sigue reconstruyéndose completo
+
+La decisión 7 dejó pendiente revisar esto al llegar ComprasMX. Medido con los
+549 mil contratos: `dbt build` completo, con sus 119 tests, tarda unos 12
+segundos. Un modelo incremental no se paga todavía. La razón para cambiarlo
+sería guardar la historia de cambios de cada contrato, no la velocidad.
+
+## Detalles de ComprasMX que conviene saber
+
+- 549,313 filas en siete archivos, pero 2020 a 2022 traen menos de 2 mil. El
+  grueso está de 2023 en adelante.
+- `Moneda` y `Convenio modificatorio` vienen dos veces en el encabezado: una
+  del registro del contrato y otra del contrato ya formalizado.
+- Hay saltos de línea dentro de campos entre comillas: contar líneas no da el
+  número de registros.
+- Fechas en dos formatos: `dd/mm/aaaa` (inicio y fin) y `aaaa-mm-dd hh:mm:ss`
+  (publicación, fallo y firma). Hay un contrato del año "0222".
+- Un archivo que todavía no existe responde HTTP 400, no 404.
+- El 76% de los contratos es por adjudicación directa, pero suman el 37% del
+  monto: son muchos contratos chicos.
+- No incluye a PEMEX ni a CFE.
 
 ## Detalles de Banxico que conviene saber
 

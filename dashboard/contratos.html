@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="es-MX">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contratos públicos de México</title>
+  <meta name="description" content="Cuánto contrata el gobierno de México, con quién y por qué procedimiento, con datos abiertos de ComprasMX.">
+  <link rel="stylesheet" href="estilo.css">
+  <link rel="stylesheet" href="contratos.css">
+</head>
+<body>
+  <main class="pagina">
+    <header class="encabezado">
+      <h1>Contratos públicos de México</h1>
+      <p class="bajada">Cuánto contrata el gobierno, con quién y por qué procedimiento, con datos abiertos de ComprasMX.
+        <span id="actualizado"></span>
+        <a href="index.html">Ver indicadores económicos</a></p>
+    </header>
+
+    <p id="aviso" class="aviso" hidden></p>
+
+    <div class="filtros" id="filtro-anio" role="radiogroup" aria-label="Año de inicio del contrato">
+      <span class="filtros-etiqueta" aria-hidden="true">Año de inicio</span>
+    </div>
+
+    <section id="tarjetas" class="tarjetas" aria-label="Resumen"></section>
+
+    <section id="graficas" class="graficas"></section>
+
+    <footer class="pie">
+      <p><strong>Fuente:</strong> ComprasMX, datos abiertos de contrataciones públicas,
+        <a href="https://comprasmx.buengobierno.gob.mx/datos-abiertos">comprasmx.buengobierno.gob.mx</a>.
+        No incluye a PEMEX ni a CFE, que contratan con reglas propias.</p>
+      <p id="nota-metodo"></p>
+      <p>Los datos pasan por un pipeline con Airflow, dbt y DuckDB.
+        <a href="https://github.com/daduke1/datos-mx-dashboard">Código en GitHub</a>.</p>
+    </footer>
+  </main>
+  <div id="tooltip" class="tooltip" hidden></div>
+  <script src="contratos.js"></script>
+</body>
+</html>
