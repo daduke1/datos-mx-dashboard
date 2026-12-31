@@ -53,4 +53,7 @@ jobs:
           pip install "apache-airflow==${AIRFLOW_VERSION}" pytest -e . \
             --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.12.txt"
       - name: Test del DAG
-        run: pytest -v tests/test_dag.py
+        # Airflow necesita su base de datos de metadatos incluso para cargar un DAG.
+        run: |
+          airflow db migrate
+          pytest -v tests/test_dag.py
