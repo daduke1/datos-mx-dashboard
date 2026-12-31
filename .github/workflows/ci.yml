@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pipeline:
+    name: Lint, tests y pipeline con datos de ejemplo
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Instalar dependencias
+        run: uv sync --all-extras --locked --python 3.12
+      - name: Lint y formato
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Tests de Python (incluye el pipeline completo con dbt)
+        run: uv run pytest -v
+      - name: Pipeline de punta a punta con la muestra
+        # Ingesta de ejemplo, dbt build con todos sus tests y exportación.
+        run: uv run datos-mx demo
+      - name: Revisar el archivo del dashboard
+        run: uv run python -c "import json; d = json.load(open('dashboard/data/datos.json')); assert len(d['series']) == 7, d.keys()"
+
+  dag:
+    name: El DAG carga en Airflow
+    runs-on: ubuntu-latest
+    env:
+      AIRFLOW_VERSION: "3.4.1"
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Instalar Airflow con sus versiones fijas
+        run: |
+          pip install "apache-airflow==${AIRFLOW_VERSION}" pytest -e . \
+            --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-${AIRFLOW_VERSION}/constraints-3.12.txt"
+      - name: Test del DAG
+        run: pytest -v tests/test_dag.py

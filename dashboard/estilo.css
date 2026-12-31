@@ -1,0 +1,131 @@
+/* Colores por función. Los valores oscuros son pasos elegidos para fondo
+   oscuro, no una inversión automática. */
+:root {
+  color-scheme: light;
+  --plano: #f9f9f9;
+  --superficie: #ffffff;
+  --texto: #191919;
+  --texto-2: #666666;
+  --rejilla: #e7e7e7;
+  --eje: #c2c2c2;
+  --borde: rgba(11, 11, 11, 0.10);
+  --serie-1: #257de0;
+  --serie-2: #f47230;
+  --serie-3: #00b894;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --plano: #0b0b0b;
+    --superficie: #191919;
+    --texto: #efefef;
+    --texto-2: #9c9c9c;
+    --rejilla: #303030;
+    --eje: #474747;
+    --borde: rgba(255, 255, 255, 0.10);
+    --serie-1: #338ced;
+    --serie-2: #e76624;
+    --serie-3: #00a888;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--plano);
+  color: var(--texto);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+a { color: inherit; }
+.pagina { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; }
+
+.encabezado h1 { margin: 0 0 4px; font-size: 26px; line-height: 1.2; font-weight: 650; }
+.bajada { margin: 0 0 24px; color: var(--texto-2); }
+.aviso {
+  padding: 12px 16px; border: 1px solid var(--borde); border-radius: 10px;
+  background: var(--superficie);
+}
+.aviso code { font-size: 0.95em; }
+
+/* Tarjetas con el último dato */
+.tarjetas {
+  display: grid; gap: 12px; margin-bottom: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+}
+.tarjeta {
+  background: var(--superficie); border: 1px solid var(--borde);
+  border-radius: 12px; padding: 16px 18px;
+}
+.tarjeta-nombre { margin: 0; color: var(--texto-2); font-size: 13px; }
+.tarjeta-valor { margin: 2px 0 0; font-size: 30px; line-height: 1.2; font-weight: 600; }
+.tarjeta-unidad { font-size: 14px; font-weight: 400; color: var(--texto-2); margin-left: 4px; }
+.tarjeta-detalle { margin: 6px 0 0; font-size: 13px; color: var(--texto-2); }
+.tarjeta-detalle strong { color: var(--texto); font-weight: 600; }
+
+/* Filtro de periodo: una sola fila, arriba de todo lo que filtra */
+.filtros { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.filtros-etiqueta { color: var(--texto-2); font-size: 13px; margin-right: 6px; }
+.filtros input { position: absolute; opacity: 0; pointer-events: none; }
+.filtros label span {
+  display: inline-block; padding: 6px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--borde); background: var(--superficie); font-size: 14px;
+}
+.filtros label span:hover { border-color: var(--eje); }
+.filtros input:checked + span {
+  background: var(--texto); color: var(--superficie); border-color: var(--texto);
+}
+.filtros input:focus-visible + span { outline: 2px solid var(--serie-1); outline-offset: 2px; }
+
+/* Gráficas */
+.graficas { display: grid; gap: 16px; }
+.grafica {
+  margin: 0; background: var(--superficie); border: 1px solid var(--borde);
+  border-radius: 12px; padding: 18px 18px 12px; min-width: 0;
+}
+.grafica-cabecera { display: flex; justify-content: space-between; gap: 12px; align-items: start; }
+.grafica h2 { margin: 0; font-size: 17px; font-weight: 600; }
+.grafica-subtitulo { margin: 2px 0 0; color: var(--texto-2); font-size: 13px; }
+.boton-tabla {
+  flex: none; font: inherit; font-size: 13px; color: var(--texto-2); cursor: pointer;
+  background: none; border: 1px solid var(--borde); border-radius: 8px; padding: 4px 10px;
+}
+.boton-tabla:hover { color: var(--texto); border-color: var(--eje); }
+.leyenda { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 10px 0 0; padding: 0; list-style: none; }
+.leyenda li { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--texto-2); }
+.clave-linea { width: 16px; height: 2px; border-radius: 1px; flex: none; }
+.lienzo { margin-top: 8px; }
+.lienzo svg { display: block; width: 100%; height: auto; overflow: visible; outline: none; }
+.lienzo svg:focus-visible { outline: 2px solid var(--serie-1); outline-offset: 4px; border-radius: 4px; }
+.lienzo text { font-size: 12px; fill: var(--texto-2); font-variant-numeric: tabular-nums; }
+.lienzo .etiqueta-final { fill: var(--texto); font-weight: 600; }
+.rejilla { stroke: var(--rejilla); stroke-width: 1; }
+.linea-eje { stroke: var(--eje); stroke-width: 1; }
+.linea-serie { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.linea-referencia { stroke: var(--texto-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+/* Borde del color del fondo para que el texto se lea aunque cruce una línea */
+.lienzo .etiqueta-referencia { paint-order: stroke; stroke: var(--superficie); stroke-width: 4px; stroke-linejoin: round; }
+.mira { stroke: var(--eje); stroke-width: 1; }
+.punto { stroke: var(--superficie); stroke-width: 2; }
+
+.tabla-contenedor { max-height: 320px; overflow: auto; margin-top: 12px; border-top: 1px solid var(--rejilla); }
+.tabla-contenedor table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.tabla-contenedor th, .tabla-contenedor td {
+  text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--rejilla);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.tabla-contenedor th { position: sticky; top: 0; background: var(--superficie); font-weight: 600; }
+.tabla-contenedor th:first-child, .tabla-contenedor td:first-child { text-align: left; }
+.tabla-nota { margin: 8px 0 0; font-size: 12px; color: var(--texto-2); }
+
+.tooltip {
+  position: fixed; z-index: 10; pointer-events: none; min-width: 170px;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: 10px;
+  padding: 10px 12px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14); font-size: 13px;
+}
+.tooltip-fecha { margin: 0 0 6px; color: var(--texto-2); }
+.tooltip-fila { display: flex; align-items: center; gap: 8px; margin-top: 3px; }
+.tooltip-fila strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tooltip-fila span:last-child { color: var(--texto-2); }
+
+.pie { margin-top: 28px; color: var(--texto-2); font-size: 13px; }
+.pie p { margin: 0 0 6px; }

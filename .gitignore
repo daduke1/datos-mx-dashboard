@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# --- Proyecto ---
+# Datos generados por el pipeline: se reconstruyen, no se versionan.
+/data/
+/dashboard/data/
+*.duckdb
+*.duckdb.wal
+dbt/logs/
+dbt/dbt_packages/
+dbt/.user.yml
+logs/

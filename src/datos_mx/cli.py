@@ -1,0 +1,58 @@
+"""Línea de comandos del proyecto. Corre ``datos-mx --help`` para ver las opciones."""
+
+from __future__ import annotations
+
+import argparse
+import logging
+from datetime import date
+from pathlib import Path
+
+from datos_mx import pipeline
+from datos_mx.config import get_settings
+
+SAMPLE = Path("tests") / "fixtures" / "banxico_muestra.json"
+
+
+def _add_range(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--desde", type=date.fromisoformat, help="Fecha inicial, aaaa-mm-dd")
+    parser.add_argument("--hasta", type=date.fromisoformat, help="Fecha final (por omisión, hoy)")
+    parser.add_argument(
+        "--dias",
+        type=int,
+        default=pipeline.DEFAULT_LOOKBACK_DAYS,
+        help="Si no se da --desde, cuántos días hacia atrás pedir",
+    )
+
+
+def _resolve_range(args: argparse.Namespace) -> tuple[date, date]:
+    end = args.hasta or date.today()
+    start = args.desde or pipeline.default_window(end, args.dias)[0]
+    return start, end
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="datos-mx", description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+
+    _add_range(commands.add_parser("ingestar", help="Descarga de Banxico a bronze"))
+    commands.add_parser("transformar", help="Corre dbt: silver, gold y tests")
+    commands.add_parser("exportar", help="Genera el JSON que lee el dashboard")
+    _add_range(commands.add_parser("todo", help="Ingestar, transformar y exportar"))
+    commands.add_parser("demo", help="Corre todo con datos de ejemplo, sin token")
+
+    args = parser.parse_args(argv)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+
+    if args.command in ("ingestar", "todo"):
+        start, end = _resolve_range(args)
+        pipeline.ingest_banxico(start, end)
+    if args.command == "demo":
+        pipeline.load_sample(get_settings().home / SAMPLE)
+    if args.command in ("transformar", "todo", "demo"):
+        pipeline.run_dbt()
+    if args.command in ("exportar", "todo", "demo"):
+        pipeline.export_dashboard_data()
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,96 @@
+version: 2
+
+models:
+  - name: dim_series
+    description: Catálogo de series económicas, una fila por serie.
+    columns:
+      - name: serie_id
+        description: Identificador de la serie en la fuente.
+        data_tests: [unique, not_null]
+      - name: clave
+        description: Nombre corto y estable para usar en código y en el dashboard.
+        data_tests: [unique, not_null]
+      - name: nombre
+        description: Nombre para mostrar.
+        data_tests: [not_null]
+      - name: fuente
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [banxico]
+      - name: categoria
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [tipo_de_cambio, tasas, inflacion]
+      - name: frecuencia
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [diaria, mensual]
+      - name: unidad
+        data_tests: [not_null]
+      - name: titulo_fuente
+        description: Título oficial de la serie según la fuente.
+      - name: fecha_inicio
+        description: Primera fecha con dato.
+        data_tests: [not_null]
+      - name: fecha_fin
+        description: Última fecha con dato.
+        data_tests: [not_null]
+      - name: observaciones
+        description: Número de fechas con dato.
+        data_tests: [not_null]
+
+  - name: fct_series_economicas
+    description: >
+      Tabla de hechos: una fila por serie y periodo, solo con observaciones que
+      tienen valor.
+    data_tests:
+      - unico_por_combinacion:
+          arguments:
+            columnas: [serie_id, fecha]
+    columns:
+      - name: serie_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_series')
+                field: serie_id
+      - name: fecha
+        description: Fecha del dato. En las series mensuales, el primer día del mes.
+        data_tests: [not_null]
+      - name: valor
+        data_tests: [not_null]
+      - name: ingerido_en
+        data_tests: [not_null]
+
+  - name: rpt_indicadores_recientes
+    description: >
+      El último dato de cada serie junto con el anterior y el de hace un año.
+      Alimenta las tarjetas del dashboard.
+    columns:
+      - name: serie_id
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_series')
+                field: serie_id
+      - name: clave
+        data_tests: [unique, not_null]
+      - name: fecha
+        data_tests: [not_null]
+      - name: valor
+        data_tests: [not_null]
+      - name: fecha_anterior
+        description: Fecha del dato previo al último.
+      - name: valor_anterior
+      - name: fecha_hace_un_anio
+        description: Fecha del dato más cercano a un año antes, sin pasarse.
+      - name: valor_hace_un_anio
