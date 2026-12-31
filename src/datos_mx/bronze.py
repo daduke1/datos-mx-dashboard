@@ -22,8 +22,10 @@ from datetime import UTC, date, datetime
 from pathlib import Path
 
 from datos_mx.banxico import BanxicoResponse
+from datos_mx.inegi import InegiResponse
 
 DATASET = Path("banxico") / "series_datos"
+INEGI_DATASET = Path("inegi") / "indicadores"
 
 
 def write_response(
@@ -53,6 +55,39 @@ def write_response(
         "respuesta": response.body,
     }
 
+    return _write_json(path, document)
+
+
+def write_inegi_response(
+    bronze_dir: Path,
+    response: InegiResponse,
+    *,
+    ingestion_date: date,
+    part: int,
+    ingested_at: datetime | None = None,
+) -> Path:
+    """Guarda una respuesta del INEGI. El API no acepta rango de fechas, así que
+    cada archivo trae las series completas y el nombre solo depende de la corrida::
+
+        data/bronze/inegi/indicadores/fecha_ingesta=2026-12-31/series_completas_00.json
+    """
+    ingested_at = ingested_at or datetime.now(UTC)
+    folder = bronze_dir / INEGI_DATASET / f"fecha_ingesta={ingestion_date.isoformat()}"
+    folder.mkdir(parents=True, exist_ok=True)
+    document = {
+        "metadata": {
+            "fuente": "inegi_indicadores",
+            # La dirección ya viene sin el token (ver InegiClient).
+            "url": response.url,
+            "series": list(response.indicator_ids),
+            "ingerido_en": ingested_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+        },
+        "respuesta": response.body,
+    }
+    return _write_json(folder / f"series_completas_{part:02d}.json", document)
+
+
+def _write_json(path: Path, document: dict) -> Path:
     # Se escribe en un archivo temporal y luego se renombra: si el proceso
     # muere a medias, nunca queda un JSON incompleto que rompa a dbt.
     temporary = path.with_suffix(".json.tmp")

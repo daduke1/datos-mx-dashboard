@@ -7,5 +7,5 @@ select
     catalogo.valor_minimo,
     catalogo.valor_maximo
 from {{ ref('fct_series_economicas') }} as hechos
-inner join {{ ref('series_banxico') }} as catalogo using (serie_id)
+inner join {{ ref('int_series__catalogo') }} as catalogo using (serie_id)
 where hechos.valor not between catalogo.valor_minimo and catalogo.valor_maximo

@@ -21,6 +21,7 @@ from datos_mx.comprasmx import ComprasMXClient, ComprasMXError
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "comprasmx"
 SAMPLE = FIXTURES.parent / "banxico_muestra.json"
+INEGI_SAMPLE = FIXTURES.parent / "inegi_muestra.json"
 HEADER = ",".join(source for source, _ in comprasmx.COLUMNS)
 MISSING = {"success": False, "error": "Archivo no localizado."}
 
@@ -248,6 +249,7 @@ def query(settings, sql: str) -> list[tuple]:
 @pytest.mark.skipif(shutil.which("dbt") is None, reason="dbt no está instalado")
 def test_sin_contratos_el_resto_del_proyecto_se_construye(settings, dashboard_in_tmp):
     pipeline.load_sample(SAMPLE, settings=settings)
+    pipeline.load_inegi_sample(INEGI_SAMPLE, settings=settings)
     pipeline.run_dbt(settings=settings)
 
     assert query(settings, "select count(*) from gold.fct_contratos") == [(0,)]
@@ -258,6 +260,7 @@ def test_sin_contratos_el_resto_del_proyecto_se_construye(settings, dashboard_in
 @pytest.mark.skipif(shutil.which("dbt") is None, reason="dbt no está instalado")
 def test_pipeline_completo_convierte_deflacta_y_protege_los_rfc(settings, dashboard_in_tmp):
     pipeline.load_sample(SAMPLE, settings=settings)
+    pipeline.load_inegi_sample(INEGI_SAMPLE, settings=settings)
     comprasmx.load_sample(FIXTURES, settings=settings)
     pipeline.run_dbt(settings=settings)
 

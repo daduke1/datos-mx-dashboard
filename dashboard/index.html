@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Indicadores económicos de México</title>
-  <meta name="description" content="Tipo de cambio, tasas de interés e inflación de México con datos del Banco de México.">
+  <meta name="description" content="Tipo de cambio, tasas de interés, inflación, crecimiento y empleo de México con datos del Banco de México y del INEGI.">
   <link rel="stylesheet" href="estilo.css">
 </head>
 <body>
   <main class="pagina">
     <header class="encabezado">
       <h1>Indicadores económicos de México</h1>
-      <p class="bajada">Tipo de cambio, tasas de interés e inflación con datos del Banco de México.
+      <p class="bajada">Tipo de cambio, tasas de interés, inflación, crecimiento y empleo con datos del Banco de México y del INEGI.
         <span id="actualizado"></span>
         <a href="contratos.html">Ver contratos públicos</a></p>
     </header>
@@ -31,9 +31,11 @@
     <section id="graficas" class="graficas"></section>
 
     <footer class="pie">
-      <p><strong>Fuente:</strong> Banco de México, Sistema de Información Económica,
-        <a href="https://www.banxico.org.mx/SieInternet/">www.banxico.org.mx</a>.
-        Los datos se muestran como los publica el banco; las comparaciones contra el dato
+      <p><strong>Fuentes:</strong> Banco de México, Sistema de Información Económica,
+        <a href="https://www.banxico.org.mx/SieInternet/">www.banxico.org.mx</a> (tipo de cambio, tasas e inflación),
+        e INEGI, Banco de Indicadores,
+        <a href="https://www.inegi.org.mx/app/indicadores/">www.inegi.org.mx</a> (PIB, IGAE y desocupación).
+        Los datos se muestran como los publica cada fuente; las comparaciones contra el dato
         anterior y contra hace un año son cálculos propios.</p>
       <p>Los datos pasan por un pipeline con Airflow, dbt y DuckDB.
         <a href="https://github.com/daduke1/datos-mx-dashboard">Código en GitHub</a>.</p>

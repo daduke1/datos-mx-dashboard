@@ -1,4 +1,4 @@
-"""DAG diario de Banxico: ingestar, transformar y exportar.
+"""DAG diario de Banxico y del INEGI: ingestar, transformar y exportar.
 
 Las tareas son delgadas a propósito: solo llaman a las funciones de
 ``datos_mx.pipeline``. Airflow aporta el horario, los reintentos, el historial
@@ -17,7 +17,7 @@ MEXICO_CITY = "America/Mexico_City"
 
 @dag(
     dag_id="banxico_diario",
-    description="Tipo de cambio, tasas e inflación de Banxico hacia DuckDB y el dashboard",
+    description="Indicadores de Banxico y del INEGI hacia DuckDB y el dashboard",
     # Banxico publica el FIX alrededor del mediodía, hora de la Ciudad de México.
     schedule="0 13 * * 1-5",
     start_date=pendulum.datetime(2026, 1, 1, tz=MEXICO_CITY),
@@ -35,7 +35,7 @@ MEXICO_CITY = "America/Mexico_City"
             description="Cuántos días hacia atrás se vuelven a pedir en cada corrida",
         ),
     },
-    tags=["banxico", "diario"],
+    tags=["banxico", "inegi", "diario"],
 )
 def banxico_diario():
     @task
@@ -52,6 +52,17 @@ def banxico_diario():
         return [str(path) for path in paths]
 
     @task
+    def ingestar_inegi(logical_date: pendulum.DateTime | None = None) -> list[str]:
+        from datos_mx import pipeline
+
+        # El API del INEGI no acepta rango de fechas: cada corrida baja las
+        # series completas. La fecha lógica solo decide en qué carpeta de
+        # bronze quedan, para que reintentar reemplace el mismo archivo.
+        run_date = (logical_date or pendulum.now()).in_timezone(MEXICO_CITY).date()
+        paths = pipeline.ingest_inegi(ingestion_date=run_date)
+        return [str(path) for path in paths]
+
+    @task
     def transformar() -> None:
         from datos_mx import pipeline
 
@@ -65,7 +76,9 @@ def banxico_diario():
 
         return str(pipeline.export_dashboard_data())
 
-    ingestar() >> transformar() >> exportar()
+    # Las dos ingestas no dependen entre sí y corren en paralelo (solo escriben
+    # archivos). dbt espera a ambas porque es el único que escribe en DuckDB.
+    [ingestar(), ingestar_inegi()] >> transformar() >> exportar()
 
 
 banxico_diario()

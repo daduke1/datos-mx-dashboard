@@ -17,3 +17,31 @@ seeds:
         data_tests: [not_null]
       - name: valor_maximo
         data_tests: [not_null]
+
+  - name: series_inegi
+    description: >
+      Los indicadores del INEGI que ingiere el proyecto. Igual que con Banxico,
+      es la única lista: Python la lee para saber qué pedir al API. Las claves
+      se buscan en https://www.inegi.org.mx/app/indicadores/ (banco BIE).
+    columns:
+      - name: serie_id
+        description: Clave del indicador en el Banco de Indicadores, por ejemplo 735879.
+        data_tests: [unique, not_null]
+      - name: clave
+        data_tests: [unique, not_null]
+      - name: frecuencia
+        description: Define cómo se convierte el periodo del INEGI (aaaa/mm) en fecha.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [mensual, trimestral, anual]
+      - name: valor_minimo
+        data_tests: [not_null]
+      - name: valor_maximo
+        data_tests: [not_null]
+      - name: dias_tolerancia
+        description: >
+          Días que puede pasar sin dato nuevo antes de que el test de frescura
+          avise. Depende del calendario de publicación de cada indicador.
+        data_tests: [not_null]

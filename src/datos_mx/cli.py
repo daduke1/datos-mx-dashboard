@@ -11,6 +11,7 @@ from datos_mx import comprasmx, pipeline
 from datos_mx.config import get_settings
 
 SAMPLE = Path("tests") / "fixtures" / "banxico_muestra.json"
+INEGI_SAMPLE = Path("tests") / "fixtures" / "inegi_muestra.json"
 COMPRASMX_SAMPLE = Path("tests") / "fixtures" / "comprasmx"
 
 
@@ -35,7 +36,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="datos-mx", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
 
-    _add_range(commands.add_parser("ingestar", help="Descarga de Banxico a bronze"))
+    _add_range(commands.add_parser("ingestar", help="Descarga de Banxico y del INEGI a bronze"))
     contracts = commands.add_parser(
         "comprasmx", help="Descarga los contratos de ComprasMX a bronze (unos 640 MB)"
     )
@@ -53,11 +54,14 @@ def main(argv: list[str] | None = None) -> None:
     if args.command in ("ingestar", "todo"):
         start, end = _resolve_range(args)
         pipeline.ingest_banxico(start, end)
+        # El INEGI no acepta rango: siempre se baja la serie completa.
+        pipeline.ingest_inegi()
     if args.command == "comprasmx":
         comprasmx.ingest_contracts(args.anios)
         comprasmx.convert_to_parquet()
     if args.command == "demo":
         pipeline.load_sample(get_settings().home / SAMPLE)
+        pipeline.load_inegi_sample(get_settings().home / INEGI_SAMPLE)
         comprasmx.load_sample(get_settings().home / COMPRASMX_SAMPLE)
     if args.command in ("transformar", "todo", "demo"):
         pipeline.run_dbt()

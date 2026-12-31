@@ -79,7 +79,7 @@ mismo que pidió entonces. Es lo que hace que los backfills sean seguros.
 - **Silver se reconstruye completo** en cada corrida en vez de ser incremental.
   Con 30 mil filas tarda menos de un segundo, y un modelo incremental agrega
   complejidad que aquí no paga. Con los contratos de ComprasMX se volvió a
-  medir: ver la decisión 16.
+  medir: ver la decisión 19.
 
 ## 8. El catálogo de series es un CSV
 
@@ -117,7 +117,81 @@ librerías ni servidor.
 API, con valores reales de Banxico. Sirve para los tests, para el CI y para que
 cualquiera pruebe el proyecto sin token (`make demo`).
 
-## 12. ComprasMX: una fuente de fotos completas, no de consultas por fecha
+## 12. INEGI: se baja la serie completa en cada corrida
+
+El API de indicadores del INEGI no acepta rango de fechas: o entrega el último
+dato o la serie completa. La corrida diaria pide la serie completa de cada
+indicador.
+
+- **Por qué:** el INEGI revisa cifras ya publicadas (el PIB de un trimestre
+  cambia varias veces antes de ser definitivo). Bajando todo, las revisiones
+  llegan solas y bronze conserva lo que el INEGI decía cada día. Es el mismo
+  principio que la ventana de 45 días de Banxico, llevado al extremo.
+- **A cambio:** unos 250 KB repetidos por día. La deduplicación de silver es la
+  misma: gana la versión de la ingesta más reciente para cada serie y periodo.
+- **Idempotencia:** el archivo de bronze se llama igual para la misma fecha de
+  corrida, así que reintentar lo reemplaza.
+
+## 13. El token del INEGI va en la dirección, y por eso se trata distinto
+
+En Banxico el token viaja en un encabezado. En el INEGI es parte de la
+dirección (`.../BIE-BISE/2.0/<token>?type=json`), y las direcciones terminan en
+lugares donde un encabezado no: logs, mensajes de error y metadatos.
+
+| Dónde podía filtrarse | Qué se hizo |
+|---|---|
+| Metadatos de bronze (`url`) | El cliente entrega la dirección con `<token>` en lugar del valor |
+| Mensajes de error | Se reemplaza el token en cualquier texto antes de lanzar el error |
+| Traceback de errores de red | El error se lanza sin encadenar la excepción original (`from None`) |
+| Logs de `httpx` (registra cada dirección en nivel INFO) | El cliente sube ese logger a WARNING |
+
+Cada fila tiene su test en `tests/test_inegi.py`. El token se lee de la
+variable de entorno `INEGI_TOKEN`, igual que el de Banxico.
+
+## 14. Una capa intermedia junta las fuentes
+
+Cada fuente tiene su catálogo (`series_banxico.csv`, `series_inegi.csv`) y su
+modelo de silver. Dos modelos intermedios, `int_series__catalogo` e
+`int_series__observaciones`, los juntan con las mismas columnas, y gold solo lee
+de ahí.
+
+- **Por qué:** agregar una fuente es agregar un `union all` en dos archivos. Ni
+  `dim_series`, ni `fct_series_economicas`, ni los tests de rango y frescura
+  saben cuántas fuentes hay.
+- **Tests entre fuentes:** tener el mismo dato por dos caminos permite
+  comprobarlo. `inpc_coincide_entre_fuentes` exige que el INPC del INEGI y el
+  que republica Banxico sean iguales mes a mes, y
+  `pib_variacion_coincide_con_niveles` que el crecimiento que publica el INEGI
+  sea el que sale de dividir los niveles del PIB.
+
+## Detalles del INEGI que conviene saber
+
+- El banco de datos es `BIE-BISE`. `BIE` a secas, que aparece en ejemplos
+  viejos, ya no responde.
+- Los periodos llegan como `aaaa/pp`. En las series trimestrales `pp` es el
+  número de trimestre: `2026/03` es julio a septiembre, no marzo. Por eso la
+  frecuencia de cada indicador está en el catálogo. Todo se fecha el primer día
+  del periodo (el tercer trimestre queda como 1 de julio).
+- Las observaciones llegan de la más reciente a la más antigua, y los valores
+  como texto con 20 decimales.
+- Los errores llegan como una lista de textos (`"ErrorCode:100"`) con HTTP 400.
+- Para cada concepto hay varias claves: serie original, desestacionalizada y
+  sus variaciones. El proyecto usa series originales: 735879 (PIB) y 735904 (su
+  variación anual). La 736183, que circula en ejemplos, es la variación de la
+  serie desestacionalizada; el test de consistencia la delató, porque difería
+  hasta 2 puntos de la calculada con los niveles.
+- El API de datos no trae el nombre del indicador (está en el catálogo
+  `CL_INDICATOR`), así que `titulo_fuente` queda vacío para el INEGI.
+- No hay límites documentados. El cliente espera al menos un segundo entre
+  consultas y pide hasta 10 indicadores por consulta.
+- Al 31 de diciembre de 2026, la consulta de datos respondía incluso con un
+  token inválido (los catálogos sí lo rechazan). No se depende de eso: los
+  términos del servicio piden token y el pipeline lo exige.
+- El IGAE se publica unas ocho semanas después del mes que mide, y el PIB casi
+  dos meses después del trimestre. La tolerancia del test de frescura es por
+  indicador (`dias_tolerancia` en el catálogo).
+
+## 15. ComprasMX: una fuente de fotos completas, no de consultas por fecha
 
 ComprasMX no tiene API. Publica un CSV de contratos por año, y cada archivo es
 una foto completa que se regenera a diario. No manda `ETag` ni `Last-Modified`.
@@ -135,7 +209,7 @@ una foto completa que se regenera a diario. No manda `ETag` ni `Last-Modified`.
   vuelve a escribir. En silver queda una fila por contrato y proveedor, la de
   la ingesta más reciente, igual que con Banxico.
 
-## 13. La codificación se arregla en Python y nada más
+## 16. La codificación se arregla en Python y nada más
 
 Los archivos vienen en Windows-1252 con unos cuantos bytes que esa codificación
 no define, y DuckDB no los puede leer. Un paso de Python los convierte a
@@ -149,7 +223,7 @@ Parquet en UTF-8 con todas las columnas como texto.
 - **Lo que no se arregla:** 94 filas traen acentos ya rotos desde el origen
   ("ESTÃNDAR"). Como a veces falta un byte, no hay forma segura de repararlos.
 
-## 14. Pesos constantes y tipo de cambio
+## 17. Pesos constantes y tipo de cambio
 
 `fct_contratos` trae tres importes: el original, en pesos corrientes y en pesos
 constantes.
@@ -168,7 +242,7 @@ constantes.
   canadienses (0.04%) no se convierten, porque el FIX solo es peso-dólar.
   Agregar esas series de Banxico al catálogo lo resolvería.
 
-## 15. Datos personales: el RFC de personas físicas no sale de silver
+## 18. Datos personales: el RFC de personas físicas no sale de silver
 
 Uno de cada cuatro contratos es con una persona física (47,605 personas). Su
 RFC es información pública, pero no hace falta para analizar el gasto.
@@ -181,10 +255,10 @@ RFC es información pública, pero no hace falta para analizar el gasto.
 - **Límite honesto:** `proveedor_id` es un hash del RFC para unir tablas. No es
   anonimización: quien conozca un RFC puede calcular su hash.
 
-## 16. Silver sigue reconstruyéndose completo
+## 19. Silver sigue reconstruyéndose completo
 
 La decisión 7 dejó pendiente revisar esto al llegar ComprasMX. Medido con los
-549 mil contratos: `dbt build` completo, con sus 119 tests, tarda unos 12
+549 mil contratos: `dbt build` completo, con sus 134 tests, tarda unos 12
 segundos. Un modelo incremental no se paga todavía. La razón para cambiarlo
 sería guardar la historia de cambios de cada contrato, no la velocidad.
 

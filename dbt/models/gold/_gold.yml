@@ -18,19 +18,19 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [banxico]
+                values: [banxico, inegi]
       - name: categoria
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: [tipo_de_cambio, tasas, inflacion]
+                values: [tipo_de_cambio, tasas, inflacion, actividad_economica, empleo]
       - name: frecuencia
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: [diaria, mensual]
+                values: [diaria, mensual, trimestral, anual]
       - name: unidad
         data_tests: [not_null]
       - name: titulo_fuente
@@ -62,7 +62,9 @@ models:
                 to: ref('dim_series')
                 field: serie_id
       - name: fecha
-        description: Fecha del dato. En las series mensuales, el primer día del mes.
+        description: >
+          Fecha del dato. En las series mensuales y trimestrales, el primer día
+          del periodo.
         data_tests: [not_null]
       - name: valor
         data_tests: [not_null]

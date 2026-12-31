@@ -2,7 +2,7 @@
 # "standalone" (API, scheduler y procesador de DAGs juntos, con SQLite).
 # En producción cada componente iría en su propio contenedor, con Postgres.
 #
-#   cp .env.example .env    # y pon tu token
+#   cp .env.example .env    # y pon tus tokens
 #   docker compose up --build
 #   Abre http://localhost:8080. El usuario es "admin" y la contraseña aparece
 #   en los logs del contenedor la primera vez que arranca.
@@ -21,6 +21,7 @@ services:
     environment:
       # El token llega del archivo .env, que no se versiona.
       BANXICO_TOKEN: ${BANXICO_TOKEN:?Falta BANXICO_TOKEN en el archivo .env}
+      INEGI_TOKEN: ${INEGI_TOKEN:?Falta INEGI_TOKEN en el archivo .env}
     volumes:
       # Código montado desde tu máquina: los cambios se ven sin reconstruir.
       - ./dags:/opt/airflow/proyecto/dags

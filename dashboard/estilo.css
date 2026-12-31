@@ -50,7 +50,7 @@ a { color: inherit; }
 /* Tarjetas con el último dato */
 .tarjetas {
   display: grid; gap: 12px; margin-bottom: 24px;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
 }
 .tarjeta {
   background: var(--superficie); border: 1px solid var(--borde);
