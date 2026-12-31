@@ -119,6 +119,13 @@ def run_dbt(*, settings: Settings | None = None) -> None:
             str(settings.dbt_dir),
             "--profiles-dir",
             str(settings.dbt_dir),
+            # Lo que dbt genera (compilados y logs) va a la carpeta de datos, no
+            # a la del código: funciona aunque el código esté montado como solo
+            # lectura, como pasa en Docker.
+            "--target-path",
+            str(settings.data_dir.resolve() / "dbt" / "target"),
+            "--log-path",
+            str(settings.data_dir.resolve() / "dbt" / "logs"),
         ],
         check=True,
         env=env,

@@ -30,4 +30,4 @@ airflow:  ## Levanta Airflow en http://localhost:8080
 	docker compose up --build
 
 limpiar:  ## Borra los datos generados
-	rm -rf data dashboard/data dbt/target dbt/logs
+	rm -rf data dashboard/data
