@@ -25,6 +25,13 @@ seeds:
       +column_types:
         valor_minimo: double
         valor_maximo: double
+    series_inegi:
+      +column_types:
+        # Las claves del INEGI son solo dígitos: sin esto dbt las leería como números.
+        serie_id: varchar
+        valor_minimo: double
+        valor_maximo: double
+        dias_tolerancia: integer
 
 flags:
   # No enviar estadísticas de uso a dbt Labs.

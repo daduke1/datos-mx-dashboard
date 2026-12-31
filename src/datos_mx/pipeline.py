@@ -20,7 +20,8 @@ import duckdb
 
 from datos_mx import bronze
 from datos_mx.banxico import BanxicoClient, BanxicoResponse
-from datos_mx.config import Settings, get_banxico_token, get_settings
+from datos_mx.config import Settings, get_banxico_token, get_inegi_token, get_settings
+from datos_mx.inegi import InegiClient, InegiResponse
 
 log = logging.getLogger(__name__)
 
@@ -28,6 +29,19 @@ log = logging.getLogger(__name__)
 # mensuales de inflación (que se publican con semanas de retraso), las
 # correcciones de Banxico y los días que se hayan perdido por una falla.
 DEFAULT_LOOKBACK_DAYS = 45
+
+
+# Cómo se cita cada fuente. El dashboard lo muestra al pie.
+SOURCES = {
+    "banxico": {
+        "nombre": "Banco de México, Sistema de Información Económica (SIE)",
+        "url": "https://www.banxico.org.mx/SieInternet/",
+    },
+    "inegi": {
+        "nombre": "INEGI, Banco de Indicadores",
+        "url": "https://www.inegi.org.mx/app/indicadores/",
+    },
+}
 
 
 def read_series_ids(catalog: Path) -> list[str]:
@@ -70,6 +84,57 @@ def ingest_banxico(
 
     log.info("Bronze: %d archivo(s) para %s a %s", len(paths), start, end)
     return paths
+
+
+def ingest_inegi(
+    *,
+    ingestion_date: date | None = None,
+    client: InegiClient | None = None,
+    settings: Settings | None = None,
+) -> list[Path]:
+    """Descarga las series completas del INEGI y las guarda en bronze.
+
+    No recibe rango de fechas porque el API no lo acepta: cada corrida baja la
+    historia completa de cada indicador (son pocos kilobytes). A cambio, las
+    revisiones del INEGI a datos ya publicados llegan solas.
+    """
+    settings = settings or get_settings()
+    ingestion_date = ingestion_date or datetime.now(UTC).date()
+    indicator_ids = read_series_ids(settings.inegi_catalog)
+
+    owns_client = client is None
+    if client is None:
+        client = InegiClient(get_inegi_token(), base_url=settings.inegi_base_url)
+    try:
+        paths = [
+            bronze.write_inegi_response(
+                settings.bronze_dir, response, ingestion_date=ingestion_date, part=part
+            )
+            for part, response in enumerate(client.fetch(indicator_ids))
+        ]
+    finally:
+        if owns_client:
+            client.close()
+
+    log.info("Bronze: %d archivo(s) del INEGI", len(paths))
+    return paths
+
+
+def load_inegi_sample(sample: Path, *, settings: Settings | None = None) -> Path:
+    """Carga en bronze una respuesta de ejemplo del INEGI, para probar sin token."""
+    settings = settings or get_settings()
+    body = json.loads(sample.read_text(encoding="utf-8"))
+    updates = [
+        datetime.strptime(series["LASTUPDATE"][:10], "%d/%m/%Y").date() for series in body["Series"]
+    ]
+    response = InegiResponse(
+        url=f"file://{sample.name}",
+        indicator_ids=tuple(series["INDICADOR"] for series in body["Series"]),
+        body=body,
+    )
+    return bronze.write_inegi_response(
+        settings.bronze_dir, response, ingestion_date=max(updates), part=0
+    )
 
 
 def load_sample(sample: Path, *, settings: Settings | None = None) -> Path:
@@ -145,7 +210,7 @@ def export_dashboard_data(*, settings: Settings | None = None) -> Path:
             con,
             """
             select
-                d.serie_id, d.clave, d.nombre, d.categoria, d.frecuencia, d.unidad,
+                d.serie_id, d.clave, d.nombre, d.fuente, d.categoria, d.frecuencia, d.unidad,
                 list(strftime(f.fecha, '%Y-%m-%d') order by f.fecha) as fechas,
                 list(f.valor order by f.fecha) as valores
             from gold.dim_series as d
@@ -158,7 +223,7 @@ def export_dashboard_data(*, settings: Settings | None = None) -> Path:
             con,
             """
             select
-                clave, nombre, unidad, frecuencia,
+                clave, nombre, fuente, unidad, frecuencia,
                 strftime(fecha, '%Y-%m-%d') as fecha, valor,
                 strftime(fecha_anterior, '%Y-%m-%d') as fecha_anterior, valor_anterior,
                 strftime(fecha_hace_un_anio, '%Y-%m-%d') as fecha_hace_un_anio,
@@ -177,6 +242,7 @@ def export_dashboard_data(*, settings: Settings | None = None) -> Path:
     payload = {
         "fuente": "Banco de México, Sistema de Información Económica (SIE)",
         "fuente_url": "https://www.banxico.org.mx/SieInternet/",
+        "fuentes": SOURCES,
         "actualizado_en": updated_at,
         "indicadores": indicators,
         "series": series,

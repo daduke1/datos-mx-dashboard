@@ -35,6 +35,27 @@ const GRAFICAS = [
       { clave: "inflacion_subyacente_anual", color: "var(--serie-2)" },
     ],
   },
+  {
+    titulo: "Crecimiento del PIB",
+    subtitulo: "Variación porcentual contra el mismo trimestre del año anterior, a precios de 2018. Fuente: INEGI",
+    decimales: 1,
+    sufijo: "%",
+    referencia: { valor: 0, nombre: "Sin crecimiento" },
+    series: [{ clave: "pib_variacion_anual", color: "var(--serie-1)" }],
+  },
+  {
+    titulo: "Actividad económica (IGAE)",
+    subtitulo: "Indicador Global de la Actividad Económica, índice 2018 = 100, serie original. Fuente: INEGI",
+    decimales: 1,
+    series: [{ clave: "igae", color: "var(--serie-1)" }],
+  },
+  {
+    titulo: "Tasa de desocupación",
+    subtitulo: "Porcentaje de la población económicamente activa. Fuente: INEGI",
+    decimales: 2,
+    sufijo: "%",
+    series: [{ clave: "tasa_desocupacion", color: "var(--serie-1)" }],
+  },
 ];
 
 // Tarjetas de arriba. "relativo" compara en porcentaje; si no, en puntos porcentuales.
@@ -43,6 +64,8 @@ const TARJETAS = [
   { clave: "tasa_objetivo", unidad: "%", decimales: 2 },
   { clave: "inflacion_anual", unidad: "%", decimales: 2 },
   { clave: "inflacion_subyacente_anual", unidad: "%", decimales: 2 },
+  { clave: "pib_variacion_anual", unidad: "%", decimales: 1 },
+  { clave: "tasa_desocupacion", unidad: "%", decimales: 2 },
 ];
 
 const estado = { datos: null, porClave: new Map(), anios: 5 };
@@ -61,7 +84,16 @@ const fmtDia = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "short"
 const fmtMes = new Intl.DateTimeFormat("es-MX", { month: "long", year: "numeric", timeZone: "UTC" });
 const fmtMesCorto = new Intl.DateTimeFormat("es-MX", { month: "short", timeZone: "UTC" });
 
-const fechaLegible = (ms, frecuencia) => (frecuencia === "mensual" ? fmtMes : fmtDia).format(ms);
+const TRIMESTRES = ["1er", "2.º", "3er", "4.º"];
+
+// Las series trimestrales están fechadas en el primer día del trimestre.
+function fechaLegible(ms, frecuencia) {
+  if (frecuencia === "trimestral") {
+    const fecha = new Date(ms);
+    return `${TRIMESTRES[Math.floor(fecha.getUTCMonth() / 3)]} trimestre de ${fecha.getUTCFullYear()}`;
+  }
+  return (frecuencia === "mensual" ? fmtMes : fmtDia).format(ms);
+}
 
 function crear(etiqueta, atributos = {}, texto) {
   const nodo = document.createElement(etiqueta);

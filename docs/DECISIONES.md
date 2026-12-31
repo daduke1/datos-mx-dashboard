@@ -117,6 +117,80 @@ librerías ni servidor.
 API, con valores reales de Banxico. Sirve para los tests, para el CI y para que
 cualquiera pruebe el proyecto sin token (`make demo`).
 
+## 12. INEGI: se baja la serie completa en cada corrida
+
+El API de indicadores del INEGI no acepta rango de fechas: o entrega el último
+dato o la serie completa. La corrida diaria pide la serie completa de cada
+indicador.
+
+- **Por qué:** el INEGI revisa cifras ya publicadas (el PIB de un trimestre
+  cambia varias veces antes de ser definitivo). Bajando todo, las revisiones
+  llegan solas y bronze conserva lo que el INEGI decía cada día. Es el mismo
+  principio que la ventana de 45 días de Banxico, llevado al extremo.
+- **A cambio:** unos 250 KB repetidos por día. La deduplicación de silver es la
+  misma: gana la versión de la ingesta más reciente para cada serie y periodo.
+- **Idempotencia:** el archivo de bronze se llama igual para la misma fecha de
+  corrida, así que reintentar lo reemplaza.
+
+## 13. El token del INEGI va en la dirección, y por eso se trata distinto
+
+En Banxico el token viaja en un encabezado. En el INEGI es parte de la
+dirección (`.../BIE-BISE/2.0/<token>?type=json`), y las direcciones terminan en
+lugares donde un encabezado no: logs, mensajes de error y metadatos.
+
+| Dónde podía filtrarse | Qué se hizo |
+|---|---|
+| Metadatos de bronze (`url`) | El cliente entrega la dirección con `<token>` en lugar del valor |
+| Mensajes de error | Se reemplaza el token en cualquier texto antes de lanzar el error |
+| Traceback de errores de red | El error se lanza sin encadenar la excepción original (`from None`) |
+| Logs de `httpx` (registra cada dirección en nivel INFO) | El cliente sube ese logger a WARNING |
+
+Cada fila tiene su test en `tests/test_inegi.py`. El token se lee de la
+variable de entorno `INEGI_TOKEN`, igual que el de Banxico.
+
+## 14. Una capa intermedia junta las fuentes
+
+Cada fuente tiene su catálogo (`series_banxico.csv`, `series_inegi.csv`) y su
+modelo de silver. Dos modelos intermedios, `int_series__catalogo` e
+`int_series__observaciones`, los juntan con las mismas columnas, y gold solo lee
+de ahí.
+
+- **Por qué:** agregar una fuente es agregar un `union all` en dos archivos. Ni
+  `dim_series`, ni `fct_series_economicas`, ni los tests de rango y frescura
+  saben cuántas fuentes hay.
+- **Tests entre fuentes:** tener el mismo dato por dos caminos permite
+  comprobarlo. `inpc_coincide_entre_fuentes` exige que el INPC del INEGI y el
+  que republica Banxico sean iguales mes a mes, y
+  `pib_variacion_coincide_con_niveles` que el crecimiento que publica el INEGI
+  sea el que sale de dividir los niveles del PIB.
+
+## Detalles del INEGI que conviene saber
+
+- El banco de datos es `BIE-BISE`. `BIE` a secas, que aparece en ejemplos
+  viejos, ya no responde.
+- Los periodos llegan como `aaaa/pp`. En las series trimestrales `pp` es el
+  número de trimestre: `2026/03` es julio a septiembre, no marzo. Por eso la
+  frecuencia de cada indicador está en el catálogo. Todo se fecha el primer día
+  del periodo (el tercer trimestre queda como 1 de julio).
+- Las observaciones llegan de la más reciente a la más antigua, y los valores
+  como texto con 20 decimales.
+- Los errores llegan como una lista de textos (`"ErrorCode:100"`) con HTTP 400.
+- Para cada concepto hay varias claves: serie original, desestacionalizada y
+  sus variaciones. El proyecto usa series originales: 735879 (PIB) y 735904 (su
+  variación anual). La 736183, que circula en ejemplos, es la variación de la
+  serie desestacionalizada; el test de consistencia la delató, porque difería
+  hasta 2 puntos de la calculada con los niveles.
+- El API de datos no trae el nombre del indicador (está en el catálogo
+  `CL_INDICATOR`), así que `titulo_fuente` queda vacío para el INEGI.
+- No hay límites documentados. El cliente espera al menos un segundo entre
+  consultas y pide hasta 10 indicadores por consulta.
+- Al 31 de diciembre de 2026, la consulta de datos respondía incluso con un
+  token inválido (los catálogos sí lo rechazan). No se depende de eso: los
+  términos del servicio piden token y el pipeline lo exige.
+- El IGAE se publica unas ocho semanas después del mes que mide, y el PIB casi
+  dos meses después del trimestre. La tolerancia del test de frescura es por
+  indicador (`dias_tolerancia` en el catálogo).
+
 ## Detalles de Banxico que conviene saber
 
 - Las fechas llegan como `dd/mm/aaaa` y los valores como texto.
