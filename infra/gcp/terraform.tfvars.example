@@ -1,0 +1,12 @@
+# Copia este archivo como terraform.tfvars y ajústalo. Ese archivo no se sube a git.
+
+# El ID del proyecto, tal como aparece en la consola de Google Cloud.
+proyecto = "mi-proyecto-123456"
+
+# Sin cuenta de facturación en el proyecto (sandbox), BigQuery obliga a 60 días.
+# dias_expiracion_tablas = 60
+
+# Cuando exista la cuenta de AWS, copia aquí las salidas de infra/aws
+# (terraform output cuenta_aws y rol_airflow) y vuelve a aplicar.
+# aws_cuenta = "123456789012"
+# aws_rol    = "datos-mx-airflow"

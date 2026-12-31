@@ -12,7 +12,8 @@ ENV DBT_BIN=/opt/airflow/dbt-venv/bin/dbt
 COPY --chown=airflow:0 pyproject.toml README.md /opt/airflow/proyecto/
 COPY --chown=airflow:0 src /opt/airflow/proyecto/src
 # Instalación editable: el código de src/ que monta docker compose es el que corre.
-RUN pip install --no-cache-dir -e /opt/airflow/proyecto \
+# El extra "nube" trae boto3 y el cliente de BigQuery para publicar resultados.
+RUN pip install --no-cache-dir -e "/opt/airflow/proyecto[nube]" \
     --constraint "https://raw.githubusercontent.com/apache/airflow/constraints-3.4.1/constraints-3.12.txt"
 
 ENV DATOS_MX_HOME=/opt/airflow/proyecto \

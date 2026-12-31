@@ -20,9 +20,15 @@ dev = [
     "pytest>=8",
     "ruff>=0.9",
 ]
+# Solo para publicar en la nube (S3 y BigQuery). El pipeline local no lo necesita.
+nube = [
+    "boto3>=1.35",
+    "google-cloud-bigquery>=3.25",
+]
 
 [project.scripts]
 datos-mx = "datos_mx.cli:main"
+datos-mx-nube = "datos_mx.nube:main"
 
 [build-system]
 requires = ["hatchling"]
