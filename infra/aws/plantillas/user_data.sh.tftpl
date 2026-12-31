@@ -1,0 +1,55 @@
+#!/bin/bash
+# Corre una sola vez, cuando la máquina se crea.
+set -euxo pipefail
+
+dnf install -y docker git
+systemctl enable --now docker
+
+# Docker Compose no viene en los paquetes de Amazon Linux 2023.
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl --fail --silent --show-error --location \
+  "https://github.com/docker/compose/releases/download/v2.39.4/docker-compose-linux-${compose_arq}" \
+  --output /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# Memoria de intercambio, por si dbt o DuckDB piden más de lo que hay.
+if [[ ! -f /swapfile ]]; then
+  dd if=/dev/zero of=/swapfile bs=1M count=2048
+  chmod 600 /swapfile
+  mkswap /swapfile
+  echo '/swapfile none swap sw 0 0' >> /etc/fstab
+  swapon /swapfile
+fi
+
+mkdir -p /opt/datos-mx
+git clone --depth 1 --branch "${rama}" "https://github.com/${repositorio}.git" /opt/datos-mx/repo
+
+cat > /etc/datos-mx.conf <<'CONF'
+DATOS_MX_BASE=/opt/datos-mx
+DATOS_MX_RAMA=${rama}
+DATOS_MX_PARAMETROS=${parametros}
+AWS_DEFAULT_REGION=${region}
+CONF
+
+# El servicio corre arrancar.sh en cada encendido de la máquina.
+cat > /etc/systemd/system/datos-mx.service <<'UNIT'
+[Unit]
+Description=Datos Mexico: actualiza el codigo y levanta Airflow
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+EnvironmentFile=/etc/datos-mx.conf
+ExecStart=/bin/bash /opt/datos-mx/repo/infra/servidor/arrancar.sh
+TimeoutStartSec=1800
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+systemctl daemon-reload
+systemctl enable datos-mx.service
+systemctl start --no-block datos-mx.service

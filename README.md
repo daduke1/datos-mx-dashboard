@@ -20,6 +20,7 @@ API del INEGI  ──┘ JSON original      tipado, sin          tablas para    
 | Orquestación | Apache Airflow 3 | `dags/`, `docker-compose.yml` |
 | Dashboard | HTML, CSS y JavaScript sin librerías | `dashboard/` |
 | Tests y CI | pytest, ruff, GitHub Actions | `tests/`, `.github/workflows/` |
+| Despliegue (preparado, sin aplicar) | Terraform, AWS, BigQuery | `infra/`, [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md) |
 
 El porqué de cada decisión está en [docs/DECISIONES.md](docs/DECISIONES.md).
 

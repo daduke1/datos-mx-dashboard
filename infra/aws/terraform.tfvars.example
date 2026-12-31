@@ -1,0 +1,13 @@
+# Copia este archivo como terraform.tfvars y ajústalo. Ese archivo no se sube a git.
+
+# Confírmala en AWS Settings: para una cuenta registrada en México es us-east-2.
+region = "us-east-2"
+
+# Correo para los avisos de gasto.
+correo_alertas = "tu-correo@ejemplo.com"
+
+# Lo demás tiene valores por omisión en variables.tf. Los más útiles:
+# tipo_instancia    = "m7i-flex.large"   # 8 GB. c7i-flex.large tiene 4 GB.
+# siempre_encendida = false              # true la deja encendida todo el día.
+# hora_encendido    = "cron(30 12 * * ? *)"
+# hora_apagado      = "cron(0 15 * * ? *)"

@@ -1,0 +1,8 @@
+# Terraform: el estado puede traer datos de tu cuenta y los .tfvars tu correo.
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log

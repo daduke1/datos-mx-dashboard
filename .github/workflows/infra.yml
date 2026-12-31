@@ -1,0 +1,59 @@
+name: Infraestructura
+
+# Revisa la infraestructura como código sin tocar ninguna cuenta de nube.
+
+on:
+  push:
+    branches: [main]
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+  pull_request:
+    paths: ["infra/**", ".github/workflows/infra.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  terraform:
+    name: Terraform (${{ matrix.nube }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        nube: [aws, gcp]
+    defaults:
+      run:
+        working-directory: infra/${{ matrix.nube }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+      - name: Formato
+        run: terraform fmt -check -recursive
+      - name: Inicializar sin estado remoto
+        run: terraform init -backend=false -input=false
+      - name: Validar
+        run: terraform validate
+      - name: Planes de prueba con un proveedor falso
+        run: terraform test
+
+  servidor:
+    name: Scripts y Docker Compose del servidor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Revisar los scripts de shell
+        run: shellcheck infra/*.sh infra/servidor/*.sh
+      - name: Revisar el archivo de Docker Compose
+        env:
+          DATOS_MX_BASE: /tmp/datos-mx
+          POSTGRES_PASSWORD: ejemplo
+          AIRFLOW_JWT_SECRET: ejemplo
+          AIRFLOW_FERNET_KEY: ejemplo
+        run: |
+          mkdir -p "$DATOS_MX_BASE" && touch "$DATOS_MX_BASE/datos-mx.env"
+          docker compose --file infra/servidor/docker-compose.yml config --quiet
