@@ -1,0 +1,92 @@
+[
+ {
+  "idTitulo": "4182860",
+  "titulo": "Otros|DENUE|Actividad económica|Construcción",
+  "url": "",
+  "pathLogico": "/masiva/denue/denue_00_23",
+  "formatos": "csv|shp|",
+  "extensiones": "_csv.zip&2.76 MB&CON_ESTANDAR|_shp.zip&5.39 MB&CON_ESTANDAR|",
+  "anioInfo": "|11/2026"
+ },
+ {
+  "idTitulo": "4182863",
+  "titulo": "Otros|DENUE|Actividad económica|Comercio al por mayor",
+  "url": "",
+  "pathLogico": "/masiva/denue/denue_00_43",
+  "formatos": "csv|shp|",
+  "extensiones": "_csv.zip&18.6 MB&CON_ESTANDAR|_shp.zip&35.9 MB&CON_ESTANDAR|",
+  "anioInfo": "|11/2026"
+ },
+ {
+  "idTitulo": "4182871",
+  "titulo": "Otros|DENUE|Actividad económica|Industrias manufactureras",
+  "url": "",
+  "pathLogico": "/masiva/denue/denue_00_31-33",
+  "formatos": "csv|shp|",
+  "extensiones": "_csv.zip&59.0 MB&CON_ESTANDAR|_shp.zip&120 MB&CON_ESTANDAR|",
+  "anioInfo": "|11/2026"
+ },
+ {
+  "idTitulo": "4182881",
+  "titulo": "Otros|DENUE|Actividad económica|Servicios financieros y de seguros",
+  "url": "",
+  "pathLogico": "/masiva/denue/denue_00_52",
+  "formatos": "csv|shp|",
+  "extensiones": "_csv.zip&4.92 MB&CON_ESTANDAR|_shp.zip&10.0 MB&CON_ESTANDAR|",
+  "anioInfo": "|11/2026"
+ },
+ {
+  "idTitulo": "4182883",
+  "titulo": "Otros|DENUE|Actividad económica|Servicios profesionales, científicos y técnicos",
+  "url": "",
+  "pathLogico": "/masiva/denue/denue_00_54",
+  "formatos": "csv|shp|",
+  "extensiones": "_csv.zip&11.5 MB&CON_ESTANDAR|_shp.zip&22.7 MB&CON_ESTANDAR|",
+  "anioInfo": "|11/2026"
+ },
+ {
+  "idTitulo": "3615672",
+  "titulo": "Otros|DENUE|Actividad económica|Construcción",
+  "url": "",
+  "pathLogico": "/masiva/denue/2026_05/denue_00_23_0526",
+  "formatos": "csv|shp|",
+  "extensiones": "_csv.zip&2.59 MB&CON_ESTANDAR|_shp.zip&5.16 MB&CON_ESTANDAR|",
+  "anioInfo": "|05/2026"
+ },
+ {
+  "idTitulo": "3615675",
+  "titulo": "Otros|DENUE|Actividad económica|Comercio al por mayor",
+  "url": "",
+  "pathLogico": "/masiva/denue/2026_05/denue_00_43_0526",
+  "formatos": "csv|shp|",
+  "extensiones": "_csv.zip&17.5 MB&CON_ESTANDAR|_shp.zip&34.6 MB&CON_ESTANDAR|",
+  "anioInfo": "|05/2026"
+ },
+ {
+  "idTitulo": "3615683",
+  "titulo": "Otros|DENUE|Actividad económica|Industrias manufactureras",
+  "url": "",
+  "pathLogico": "/masiva/denue/2026_05/denue_00_31-33_0526",
+  "formatos": "csv|shp|",
+  "extensiones": "_csv.zip&54.9 MB&CON_ESTANDAR|_shp.zip&115 MB&CON_ESTANDAR|",
+  "anioInfo": "|05/2026"
+ },
+ {
+  "idTitulo": "3615693",
+  "titulo": "Otros|DENUE|Actividad económica|Servicios financieros y de seguros",
+  "url": "",
+  "pathLogico": "/masiva/denue/2026_05/denue_00_52_0526",
+  "formatos": "csv|shp|",
+  "extensiones": "_csv.zip&4.63 MB&CON_ESTANDAR|_shp.zip&9.43 MB&CON_ESTANDAR|",
+  "anioInfo": "|05/2026"
+ },
+ {
+  "idTitulo": "3615695",
+  "titulo": "Otros|DENUE|Actividad económica|Servicios profesionales, científicos y técnicos",
+  "url": "",
+  "pathLogico": "/masiva/denue/2026_05/denue_00_54_0526",
+  "formatos": "csv|shp|",
+  "extensiones": "_csv.zip&10.7 MB&CON_ESTANDAR|_shp.zip&21.8 MB&CON_ESTANDAR|",
+  "anioInfo": "|05/2026"
+ }
+]

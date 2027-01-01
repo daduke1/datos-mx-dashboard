@@ -58,11 +58,14 @@ def comprasmx_diario():
         pipeline.run_dbt()
 
     @task
-    def exportar() -> str | None:
-        from datos_mx import comprasmx
+    def exportar() -> list[str]:
+        from datos_mx import comprasmx, denue
 
-        path = comprasmx.export_dashboard_data()
-        return str(path) if path else None
+        # El cruce con el DENUE se exporta aquí y no en su propio DAG: cambia
+        # cada día con los proveedores nuevos, mientras que el DENUE cambia dos
+        # veces al año.
+        paths = [comprasmx.export_dashboard_data(), denue.export_dashboard_data()]
+        return [str(path) for path in paths if path]
 
     descargar() >> convertir() >> transformar() >> exportar()
 

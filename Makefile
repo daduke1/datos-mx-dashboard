@@ -1,4 +1,4 @@
-.PHONY: instalar demo todo historia contratos test lint formato dashboard airflow limpiar
+.PHONY: instalar demo todo historia contratos denue test lint formato dashboard airflow limpiar
 
 instalar:  ## Crea el entorno e instala todo
 	uv sync --all-extras
@@ -14,6 +14,11 @@ historia:  ## Carga toda la historia desde 1969
 
 contratos:  ## Baja los contratos de ComprasMX (640 MB) y reconstruye todo
 	uv run datos-mx comprasmx
+	uv run datos-mx transformar
+	uv run datos-mx exportar
+
+denue:  ## Baja los establecimientos del DENUE (610 MB), reconstruye y exporta
+	uv run datos-mx denue
 	uv run datos-mx transformar
 	uv run datos-mx exportar
 

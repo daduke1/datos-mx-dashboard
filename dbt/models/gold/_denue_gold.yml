@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: dim_establecimientos_proveedores
+    description: >
+      Establecimientos del DENUE que pertenecen a proveedores del gobierno,
+      una fila por establecimiento. Une `dim_proveedores` con el DENUE. Solo
+      empresas: las personas físicas no entran al cruce.
+    columns:
+      - name: establecimiento_id
+        data_tests: [unique, not_null]
+      - name: proveedor_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_proveedores')
+                field: proveedor_id
+      - name: tipo_coincidencia
+        description: >
+          exacta (misma razón social normalizada) o forma_juridica_incompleta
+          (a una de las dos le falta el final: "SA" contra "SA DE CV").
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [exacta, forma_juridica_incompleta]
+      - name: razon_social
+        data_tests: [not_null]
+      - name: sector
+        description: Sector del SCIAN de la actividad principal del establecimiento.
+      - name: entidad
+        data_tests: [not_null]
+      - name: edicion
+        data_tests: [not_null]
+
+  - name: rpt_establecimientos_por_entidad_sector
+    description: >
+      El DENUE completo resumido por entidad, sector y rango de personal, con
+      cuántos establecimientos tienen razón social publicada y cuántos son de
+      proveedores del gobierno.
+    data_tests:
+      - unico_por_combinacion:
+          arguments:
+            columnas: [cve_entidad, sector, estrato_personal_orden]
+    columns:
+      - name: edicion
+        data_tests: [not_null]
+      - name: entidad
+        data_tests: [not_null]
+      - name: establecimientos
+        data_tests: [not_null]
+      - name: de_proveedores
+        description: Establecimientos que pertenecen a un proveedor de ComprasMX.
+        data_tests: [not_null]

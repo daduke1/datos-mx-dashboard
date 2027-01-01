@@ -82,6 +82,28 @@ models:
         data_tests: [not_null]
       - name: contratos
         data_tests: [not_null]
+      - name: en_denue
+        description: >
+          Si la empresa se encontró en el DENUE por su razón social. Siempre
+          falso para personas físicas y extranjeros, que no entran al cruce.
+        data_tests: [not_null]
+      - name: coincidencia_denue
+        description: Cómo se encontró - exacta o forma_juridica_incompleta. Nulo si no se encontró.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [exacta, forma_juridica_incompleta]
+      - name: establecimientos_denue
+        description: Cuántos establecimientos tiene la empresa en el DENUE.
+        data_tests: [not_null]
+      - name: entidad_denue
+        description: >
+          Entidad donde están sus establecimientos, o "Varias entidades" si
+          están en más de una.
+      - name: sector_denue
+        description: Sector del SCIAN con más establecimientos de la empresa.
+      - name: estrato_personal_denue
+        description: Rango de personal de su establecimiento más grande.
 
   - name: dim_dependencias
     description: >
