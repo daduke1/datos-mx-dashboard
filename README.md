@@ -2,8 +2,9 @@
 
 Pipeline de datos públicos de México, de la fuente al dashboard. Cubre al Banco
 de México (tipo de cambio FIX, tasas de interés e inflación), al INEGI (PIB,
-actividad económica y desocupación) y a ComprasMX (549 mil contratos públicos
-de 2020 a 2026, en pesos constantes).
+actividad económica y desocupación), a ComprasMX (549 mil contratos públicos
+de 2020 a 2026, en pesos constantes) y al DENUE (6.1 millones de
+establecimientos, cruzados con los proveedores del gobierno).
 
 ```
 API de Banxico ──> Bronze ──────────> Silver ───────────> Gold ──────────> Dashboard
@@ -16,7 +17,7 @@ API del INEGI  ──┘ JSON original      tipado, sin          tablas para    
 
 | Pieza | Herramienta | Dónde está |
 |---|---|---|
-| Ingesta (Banxico y ComprasMX) | Python + httpx | `src/datos_mx/` |
+| Ingesta (Banxico, INEGI, ComprasMX y DENUE) | Python + httpx | `src/datos_mx/` |
 | Transformación y tests de datos | dbt + DuckDB | `dbt/` |
 | Orquestación | Apache Airflow 3 | `dags/`, `docker-compose.yml` |
 | Dashboard | HTML, CSS y JavaScript sin librerías | `dashboard/` |
@@ -36,8 +37,8 @@ make dashboard    # abre http://localhost:8000
 
 `make demo` carga en bronze las muestras incluidas en el repositorio (datos
 reales de Banxico de octubre de 2024 a diciembre de 2026, las series completas
-del INEGI y 302 contratos de ComprasMX), corre dbt con todos sus tests y genera
-los archivos que lee el dashboard. La página de contratos está en
+del INEGI, 302 contratos de ComprasMX y 412 establecimientos del DENUE), corre
+dbt con todos sus tests y genera los archivos que lee el dashboard. La página de contratos está en
 `http://localhost:8000/contratos.html`.
 
 ## Con datos reales
@@ -75,6 +76,25 @@ La descarga tarda unos 20 segundos y dbt otros 12. Las corridas siguientes solo
 guardan los archivos que cambiaron. Para bajar algunos años:
 `uv run datos-mx comprasmx --anios 2025 2026`.
 
+### Establecimientos del DENUE
+
+Tampoco piden token. Conviene haber corrido antes `make contratos`, porque lo
+interesante es el cruce con los proveedores:
+
+```bash
+make denue        # baja los 25 archivos (610 MB), reconstruye y exporta
+```
+
+La descarga tarda unos 5 minutos, la conversión a Parquet uno y dbt medio
+minuto. El DENUE sale dos veces al año: si la edición más reciente ya está en
+disco, el comando no baja nada. Para otra edición:
+`uv run datos-mx denue --edicion 2026-05`.
+
+El cruce es por razón social, porque el DENUE no publica el RFC. Con los datos
+de diciembre de 2026 encuentra a 9,588 de las 32,929 empresas proveedoras
+(29%), que concentran el 65% del monto contratado con empresas. Las personas
+físicas no entran al cruce. El detalle está en las decisiones 20 a 23.
+
 ## Con Airflow
 
 ```bash
@@ -86,7 +106,9 @@ El usuario es `admin` y la contraseña aparece en los logs la primera vez. El DA
 México. Las tareas `ingestar` (Banxico) e `ingestar_inegi` corren en paralelo y
 después siguen `transformar` y `exportar`. El DAG `comprasmx_diario` corre todos
 los días a las 5:00 con cuatro tareas: `descargar`, `convertir`, `transformar` y
-`exportar`.
+`exportar`. El DAG `denue_semanal` corre los lunes a las 4:00: pregunta al INEGI
+si hay edición nueva y solo entonces la baja y la convierte. No corre dbt; la
+edición nueva entra con la siguiente corrida de `comprasmx_diario`.
 
 Para recargar un periodo pasado se usa un backfill. Cada corrida vuelve a pedir
 su ventana de 45 días y reemplaza sus propios archivos, así que repetirlo no
@@ -106,7 +128,10 @@ docker compose exec airflow airflow backfill create \
   `silver.stg_inegi__observaciones`): una fila por serie y fecha, con tipos
   correctos y sin duplicados. Dos modelos intermedios (`int_series__*`) juntan
   las fuentes con las mismas columnas. `silver.stg_comprasmx__contratos` tiene una
-  fila por contrato y proveedor.
+  fila por contrato y proveedor. `silver.stg_denue__establecimientos` tiene los
+  6.1 millones de establecimientos de la edición más reciente, y
+  `silver.int_denue__establecimientos_de_proveedores` el cruce con los
+  proveedores.
 - **Gold**:
   - `gold.dim_series`: el catálogo de series.
   - `gold.fct_series_economicas`: una fila por serie y periodo.
@@ -115,7 +140,12 @@ docker compose exec airflow airflow backfill create \
   - `gold.fct_contratos`: una fila por contrato, con el importe original, en
     pesos (FIX) y en pesos constantes (INPC).
   - `gold.dim_proveedores`: proveedores por RFC. El RFC de personas físicas no
-    se expone.
+    se expone. Para las empresas halladas en el DENUE trae cuántos
+    establecimientos tienen, dónde, de qué sector y de qué tamaño.
+  - `gold.dim_establecimientos_proveedores`: los establecimientos del DENUE que
+    pertenecen a proveedores, uno por fila. Solo empresas.
+  - `gold.rpt_establecimientos_por_entidad_sector`: el DENUE completo resumido
+    por entidad, sector y tamaño.
   - `gold.dim_dependencias`: instituciones y unidades compradoras.
   - `gold.rpt_contratos_mensual`, `rpt_contratos_por_institucion` y
     `rpt_contratos_por_proveedor`: los agregados del dashboard.
@@ -124,6 +154,10 @@ Los contratos de ComprasMX llegan en Windows-1252. Bronze guarda el CSV
 original comprimido (`bronze/comprasmx/contratos/`) y una copia en Parquet y
 UTF-8 con todo como texto (`bronze/comprasmx/contratos_utf8/`), que es la que
 lee dbt.
+
+El DENUE llega en ZIP con CSV en Latin-1. Bronze guarda los ZIP originales en
+una carpeta por edición (`bronze/denue/establecimientos/edicion=2026-11/`) y
+su copia en Parquet (`bronze/denue/establecimientos_utf8/`).
 
 Para explorar los datos: `uv run python -c "import duckdb; duckdb.connect('data/warehouse.duckdb').sql('from gold.rpt_indicadores_recientes').show()"`.
 
@@ -149,7 +183,9 @@ make lint
   simuladas, sin tocar la red. Cubren el límite de consultas, los reintentos,
   que los tokens no aparezcan en errores, logs ni disco, y que reejecutar no
   duplique datos.
-- **Tests de dbt** (`dbt/`): 134 tests que corren en cada ejecución. Revisan
+- **Tests de dbt** (`dbt/`): 183 tests de datos y 2 unitarios que corren en
+  cada ejecución. Los unitarios prueban las reglas del cruce con el DENUE con
+  ejemplos inventados. Los de datos revisan
   llaves únicas, nulos, valores permitidos, relaciones entre tablas, rangos
   creíbles por serie, qué tan recientes son los datos y que las fuentes
   coincidan entre sí (el INPC del INEGI contra el que republica Banxico).
@@ -166,10 +202,15 @@ make lint
   a CFE. La conversión a pesos y a pesos constantes y la agrupación de
   procedimientos son cálculos propios.
 
+- Fuente: INEGI, Directorio Estadístico Nacional de Unidades Económicas
+  (DENUE), <https://www.inegi.org.mx/app/descarga/?ti=6>. El cruce con los
+  proveedores de ComprasMX y el perfil de cada empresa son cálculos propios.
+
 Los valores se publican como los entrega cada fuente; las comparaciones contra
 el dato anterior y contra hace un año son cálculos propios.
 
 ## Lo que sigue
 
-1. Establecimientos del DENUE y su cruce con los proveedores de ComprasMX.
-2. Clasificación de contratos con Claude y un agente que cite sus fuentes.
+1. Clasificación de contratos con Claude y un agente que cite sus fuentes.
+   Ahí entra también la resolución de entidades: encontrar en el DENUE a las
+   empresas que hoy no coinciden porque su nombre está escrito distinto.

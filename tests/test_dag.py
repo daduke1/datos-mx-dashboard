@@ -37,3 +37,17 @@ def test_el_dag_de_comprasmx_carga_y_encadena_sus_tareas():
     assert dag.get_task("descargar").downstream_task_ids == {"convertir"}
     assert dag.get_task("convertir").downstream_task_ids == {"transformar"}
     assert dag.get_task("transformar").downstream_task_ids == {"exportar"}
+
+
+def test_el_dag_del_denue_carga_y_no_corre_dbt():
+    from airflow.dag_processing.dagbag import DagBag
+
+    bag = DagBag(dag_folder=str(DAGS))
+
+    assert bag.import_errors == {}
+    dag = bag.get_dag("denue_semanal")
+    assert dag.catchup is False
+    assert dag.max_active_runs == 1
+    # Solo deja archivos en bronze: dbt lo corre el DAG diario de ComprasMX.
+    assert dag.task_ids == ["descargar", "convertir"]
+    assert dag.get_task("descargar").downstream_task_ids == {"convertir"}

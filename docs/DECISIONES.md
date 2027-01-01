@@ -262,6 +262,110 @@ La decisión 7 dejó pendiente revisar esto al llegar ComprasMX. Medido con los
 segundos. Un modelo incremental no se paga todavía. La razón para cambiarlo
 sería guardar la historia de cambios de cada contrato, no la velocidad.
 
+## 20. DENUE: una foto por edición, y se pregunta antes de bajar
+
+El DENUE sale dos veces al año en 25 ZIP (612 MB). Bajarlo a diario sería
+desperdicio, y la máquina del despliegue solo trabaja un par de horas al día.
+
+- **Qué se hace:** un DAG semanal pide el catálogo de la descarga masiva (una
+  sola petición) y compara la edición más reciente con las que ya están en
+  bronze. Solo baja cuando hay una nueva. Bronze guarda los ZIP originales en
+  una carpeta por edición, y un marcador `_edicion.json` se escribe al final:
+  sin él, la edición no cuenta y la siguiente corrida retoma con lo que falte.
+- **La edición se lee dentro del ZIP.** La dirección de la edición vigente no
+  lleva fecha, así que el mismo enlace cambia de contenido. Cada ZIP trae sus
+  metadatos; si no coinciden con el catálogo, el archivo no se guarda.
+- **Una dirección que no existe responde HTTP 200** con una página HTML. El
+  cliente revisa que lo que llegó sea un ZIP sano, no el código de estado.
+- **El DAG no corre dbt.** Deja los archivos y la corrida diaria de ComprasMX
+  reconstruye todo. Así no hay un tercer proceso escribiendo en DuckDB, y el
+  cruce se recalcula donde cambia a diario: con los contratos.
+- **A cambio:** el catálogo es una API interna del INEGI, sin documentar. Si
+  cambia, el DAG falla con un mensaje claro y los datos ya cargados siguen
+  sirviendo. Tampoco se detecta si el INEGI corrige archivos dentro de una
+  misma edición: para volver a bajarla hay que borrar su carpeta.
+
+## 21. El cruce es por razón social, con reglas fijas
+
+ComprasMX identifica al proveedor por RFC y el DENUE no publica el RFC. Lo
+único en común es la razón social, escrita distinto en cada fuente.
+
+- **Normalización** (macro `normalizar_razon_social`): mayúsculas, sin acentos
+  ni puntuación, siglas juntas ("S A P I" pasa a "SAPI") y formas jurídicas
+  con todas sus letras llevadas a su abreviatura.
+- **Dos reglas.** *Exacta*: la misma razón social normalizada.
+  *Forma jurídica incompleta*: a una de las dos le falta el final ("SA" contra
+  "SA DE CV"), porque algunos nombres llegan cortados en ComprasMX y el DENUE
+  se captura en campo.
+  La segunda solo se usa si el proveedor no tuvo ninguna coincidencia exacta.
+- **Lo que se rechaza a propósito:** formas jurídicas distintas ("SA DE CV"
+  contra "SC"), que pueden ser dos empresas, y nombres que corresponden a más
+  de un RFC. Es preferible perder una coincidencia que atribuirle locales a la
+  empresa equivocada.
+- **Resultado con datos reales** (diciembre de 2026): 9,588 de 32,929 empresas
+  proveedoras (29%), con el 65% del monto contratado con empresas y 80,240
+  establecimientos. De ellas, 9,166 por la regla exacta y 422 por la segunda.
+- **Por qué no más:** el DENUE solo trae razón social en 1 de cada 6
+  establecimientos, muchas empresas de servicios no tienen un local
+  registrado, y otras aparecen con otro nombre ("SEGUROS BANORTE SA DE CV
+  GRUPO FINANCIERO BANORTE"). Eso es resolución de entidades, y queda para la
+  etapa de IA. El dashboard siempre dice qué parte del monto cubre el cruce.
+- **Cómo se prueba:** dos tests unitarios de dbt muestran las reglas con
+  ejemplos inventados, caso por caso.
+
+## 22. El cruce no toca a las personas físicas
+
+Sigue la decisión 18, y cuida que el DENUE no la rodee.
+
+- **Solo participan personas morales.** Los proveedores con RFC de 13
+  caracteres quedan fuera desde la primera línea del modelo. Sin esto, una
+  persona física con contratos quedaría ligada al domicilio y a la actividad
+  de su negocio.
+- **Solo se compara la razón social**, que el INEGI publica únicamente para
+  personas morales. El nombre comercial del establecimiento, que a veces es el
+  nombre de su dueño, nunca se usa para cruzar.
+- **Sin datos de contacto.** Teléfono, correo y página web no pasan de bronze.
+- **Dos candados:** el test de dbt `denue_solo_cruza_con_empresas` falla si una
+  persona física o un extranjero aparece con datos del DENUE, y un test de
+  Python mete a propósito una persona física que se llama igual que una
+  empresa del DENUE y comprueba que no se cruza.
+
+## 23. Seis millones de filas en silver, un resumen en gold
+
+- **Silver** tiene los 6.1 millones de establecimientos de la edición más
+  reciente. Se reconstruye completo en cada corrida: 8 segundos de los 23 que
+  tarda todo `dbt build` con datos reales. Un modelo incremental no se paga,
+  igual que en la decisión 19.
+- **Gold** no repite esos 6 millones. Tiene los 80 mil establecimientos de
+  proveedores y un resumen del DENUE por entidad, sector y tamaño (4 mil
+  filas). El despliegue copia gold completo a BigQuery cada día; con el DENUE
+  entero serían cientos de megabytes diarios para responder las mismas
+  preguntas.
+- **Costo en el despliegue:** unos 970 MB más en disco y en el respaldo de S3
+  por edición (ZIP y Parquet), que son un par de centavos de dólar al mes. La
+  carga inicial tarda unos 7 minutos y cabe en la ventana diaria.
+- **Una empresa no "es" de un estado.** El perfil de cada proveedor dice
+  "Varias entidades" si tiene locales en más de una, su sector es el de la
+  mayoría de sus establecimientos y su tamaño el del más grande, porque el
+  DENUE mide el personal por establecimiento y no por empresa.
+
+## Detalles del DENUE que conviene saber
+
+- 6,148,247 establecimientos en la edición 11/2026. El ID es único dentro de
+  una edición.
+- Un archivo por sector de actividad, no por estado. El comercio al por menor
+  ocupa cuatro archivos y tiene 42% de los establecimientos.
+- Los encabezados cambian entre ediciones: mayúsculas en 11/2026, minúsculas
+  antes, y columnas que cambian de nombre (`ageb` pasó a `CVE_AGEB`). Por eso
+  el Parquet guarda los nombres en minúsculas y la conversión solo exige las
+  columnas que usa dbt.
+- `FECHA_ALTA` es el mes en que el negocio entró al directorio, no la edición.
+  En 367 filas no viene.
+- El tamaño es un rango de personal ocupado (de "0 a 5" a "251 y más"), no un
+  número.
+- Entre los "proveedores" hay dependencias públicas. La Secretaría de Educación
+  Pública coincide con 27,566 establecimientos: sus escuelas.
+
 ## Detalles de ComprasMX que conviene saber
 
 - 549,313 filas en siete archivos, pero 2020 a 2022 traen menos de 2 mil. El

@@ -45,3 +45,18 @@ seeds:
           Días que puede pasar sin dato nuevo antes de que el test de frescura
           avise. Depende del calendario de publicación de cada indicador.
         data_tests: [not_null]
+
+  - name: scian_sectores
+    description: >
+      Los 20 sectores del SCIAN 2018, la clasificación de actividades que usa
+      el DENUE. Los dos primeros dígitos del código de actividad dicen el
+      sector; manufacturas (31 a 33) y transportes (48 y 49) ocupan varios.
+      Los nombres son los del INEGI, abreviados para caber en una gráfica.
+    columns:
+      - name: prefijo
+        description: Primeros dos dígitos del código de actividad.
+        data_tests: [unique, not_null]
+      - name: sector
+        data_tests: [not_null]
+      - name: sector_nombre
+        data_tests: [not_null]

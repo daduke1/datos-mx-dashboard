@@ -32,6 +32,11 @@ seeds:
         valor_minimo: double
         valor_maximo: double
         dias_tolerancia: integer
+    scian_sectores:
+      +column_types:
+        # Códigos del SCIAN: son texto aunque parezcan números.
+        prefijo: varchar
+        sector: varchar
 
 flags:
   # No enviar estadísticas de uso a dbt Labs.

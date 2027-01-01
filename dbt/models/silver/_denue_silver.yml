@@ -1,0 +1,162 @@
+version: 2
+
+models:
+  - name: stg_denue__establecimientos
+    description: >
+      Establecimientos del DENUE (INEGI) de la edición más reciente, tipados:
+      una fila por establecimiento. Son más de 6 millones con los datos reales.
+    columns:
+      - name: establecimiento_id
+        description: ID del DENUE. Es único dentro de una edición.
+        data_tests: [unique, not_null]
+      - name: nombre_establecimiento
+        description: Nombre comercial, el del letrero.
+        data_tests: [not_null]
+      - name: razon_social
+        description: >
+          Denominación legal. El INEGI solo la publica para personas morales;
+          en negocios de personas físicas viene vacía.
+      - name: codigo_actividad
+        description: Actividad principal según el SCIAN 2018, a seis dígitos.
+        data_tests: [not_null]
+      - name: sector
+        description: Sector del SCIAN (dos dígitos; 31-33 y 48-49 agrupan varios).
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('scian_sectores')
+                field: sector
+      - name: estrato_personal_orden
+        description: Rango de personal ocupado, del 1 (0 a 5 personas) al 7 (251 y más).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7]
+      - name: cve_entidad
+        description: Clave de la entidad federativa, de 01 a 32.
+        data_tests: [not_null]
+      - name: entidad
+        data_tests: [not_null]
+      - name: municipio
+        data_tests: [not_null]
+      - name: tipo_unidad
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [Fijo, Semifijo]
+      - name: fecha_alta
+        description: Mes en que el negocio entró al directorio. No es la edición.
+      - name: edicion
+        description: Edición del DENUE, como aaaa-mm (por ejemplo 2026-11).
+        data_tests: [not_null]
+      - name: ingerido_en
+        data_tests: [not_null]
+
+  - name: int_comprasmx__proveedores
+    description: >
+      Una fila por proveedor (por RFC) con su nombre normalizado para cruzarlo
+      con otras fuentes. Conserva el RFC completo; gold decide qué se expone.
+    columns:
+      - name: rfc
+        data_tests: [unique, not_null]
+      - name: proveedor_id
+        data_tests: [unique, not_null]
+      - name: nombre_normalizado
+        description: El nombre en mayúsculas, sin acentos ni puntuación y con las siglas juntas.
+      - name: nombre_sin_forma_juridica
+        description: El nombre normalizado sin "SA DE CV", "S DE RL DE CV" y similares.
+
+  - name: int_denue__establecimientos_de_proveedores
+    description: >
+      El cruce del DENUE con los proveedores de ComprasMX por razón social: una
+      fila por establecimiento que pertenece a un proveedor. Solo personas
+      morales.
+    columns:
+      - name: establecimiento_id
+        description: Un establecimiento pertenece a lo más a un proveedor.
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_denue__establecimientos')
+                field: establecimiento_id
+      - name: proveedor_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_comprasmx__proveedores')
+                field: proveedor_id
+      - name: tipo_coincidencia
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [exacta, forma_juridica_incompleta]
+
+# Tests unitarios: las reglas del cruce con datos inventados, para que se lean
+# como ejemplos. Corren en cada `dbt build`, antes de construir el modelo.
+unit_tests:
+  - name: los_nombres_de_proveedores_se_normalizan
+    description: >
+      Acentos, puntuación, siglas separadas y formas jurídicas con todas sus
+      letras terminan escritos igual.
+    model: int_comprasmx__proveedores
+    given:
+      - input: ref('stg_comprasmx__contratos')
+        rows:
+          - {rfc: AAA010101AA1, tipo_persona: moral, fecha_inicio: 2026-01-01, proveedor: "Farmacéuticos Maypo, S.A. de C.V."}
+          - {rfc: BBB010101BB2, tipo_persona: moral, fecha_inicio: 2026-01-01, proveedor: "TOKA INTERNACIONAL S A P I DE CV"}
+          - {rfc: CCC010101CC3, tipo_persona: moral, fecha_inicio: 2026-01-01, proveedor: "Peña & Hijos Sociedad Anónima de Capital Variable"}
+          - {rfc: DDD010101DD4, tipo_persona: moral, fecha_inicio: 2026-01-01, proveedor: "SECRETARIA DE EDUCACION PUBLICA"}
+    expect:
+      rows:
+        - {rfc: AAA010101AA1, nombre_normalizado: "FARMACEUTICOS MAYPO SA DE CV", nombre_sin_forma_juridica: "FARMACEUTICOS MAYPO"}
+        - {rfc: BBB010101BB2, nombre_normalizado: "TOKA INTERNACIONAL SAPI DE CV", nombre_sin_forma_juridica: "TOKA INTERNACIONAL"}
+        - {rfc: CCC010101CC3, nombre_normalizado: "PENA & HIJOS SA DE CV", nombre_sin_forma_juridica: "PENA & HIJOS"}
+        - {rfc: DDD010101DD4, nombre_normalizado: "SECRETARIA DE EDUCACION PUBLICA", nombre_sin_forma_juridica: "SECRETARIA DE EDUCACION PUBLICA"}
+
+  - name: el_cruce_sigue_sus_reglas
+    description: >
+      Qué establecimientos se ligan a un proveedor y cuáles no: coincidencia
+      exacta, forma jurídica incompleta, formas distintas, nombres repetidos y
+      personas físicas.
+    model: int_denue__establecimientos_de_proveedores
+    given:
+      - input: ref('int_comprasmx__proveedores')
+        rows:
+          - {proveedor_id: maypo, tipo_persona: moral, nombre_normalizado: "FARMACEUTICOS MAYPO SA DE CV", nombre_sin_forma_juridica: "FARMACEUTICOS MAYPO"}
+          - {proveedor_id: aceromaq, tipo_persona: moral, nombre_normalizado: "ACEROMAQ SA DE CV", nombre_sin_forma_juridica: "ACEROMAQ"}
+          - {proveedor_id: debansa, tipo_persona: moral, nombre_normalizado: "DEBANSA SA DE CV", nombre_sin_forma_juridica: "DEBANSA"}
+          - {proveedor_id: gemelo_1, tipo_persona: moral, nombre_normalizado: "GRUPO GEMELO SA DE CV", nombre_sin_forma_juridica: "GRUPO GEMELO"}
+          - {proveedor_id: gemelo_2, tipo_persona: moral, nombre_normalizado: "GRUPO GEMELO SA DE CV", nombre_sin_forma_juridica: "GRUPO GEMELO"}
+          - {proveedor_id: persona, tipo_persona: fisica, nombre_normalizado: "ABARROTES LUPITA SA DE CV", nombre_sin_forma_juridica: "ABARROTES LUPITA"}
+          - {proveedor_id: lejano, tipo_persona: extranjero, nombre_normalizado: "ACME CORP SA", nombre_sin_forma_juridica: "ACME CORP"}
+      - input: ref('stg_denue__establecimientos')
+        rows:
+          # Misma razón social, escrita con acento y puntuación: exacta.
+          - {establecimiento_id: 1, razon_social: "Farmacéuticos Maypo, S.A. de C.V."}
+          - {establecimiento_id: 2, razon_social: "FARMACEUTICOS MAYPO SA DE CV"}
+          # Maypo ya tuvo coincidencia exacta: la incompleta no se le suma.
+          - {establecimiento_id: 3, razon_social: "FARMACEUTICOS MAYPO SA"}
+          # Le falta el final de la forma jurídica: incompleta.
+          - {establecimiento_id: 4, razon_social: "ACEROMAQ SA"}
+          # Otra forma jurídica: puede ser otra empresa, no se cruza.
+          - {establecimiento_id: 5, razon_social: "DEBANSA SC DE RL DE CV"}
+          # Dos proveedores con el mismo nombre: no se sabe de cuál es.
+          - {establecimiento_id: 6, razon_social: "GRUPO GEMELO SA DE CV"}
+          # El proveedor es una persona física: nunca se cruza.
+          - {establecimiento_id: 7, razon_social: "ABARROTES LUPITA SA DE CV"}
+          # Los extranjeros tampoco entran.
+          - {establecimiento_id: 8, razon_social: "ACME CORP SA"}
+          # Sin razón social (negocio de persona física en el DENUE).
+          - {establecimiento_id: 9, razon_social: null}
+          # Un nombre sin forma jurídica no alcanza para la segunda regla.
+          - {establecimiento_id: 10, razon_social: "ACEROMAQ"}
+    expect:
+      rows:
+        - {establecimiento_id: 1, proveedor_id: maypo, tipo_coincidencia: exacta}
+        - {establecimiento_id: 2, proveedor_id: maypo, tipo_coincidencia: exacta}
+        - {establecimiento_id: 4, proveedor_id: aceromaq, tipo_coincidencia: forma_juridica_incompleta}

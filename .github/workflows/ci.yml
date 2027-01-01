@@ -36,6 +36,8 @@ jobs:
         run: uv run python -c "import json; d = json.load(open('dashboard/data/datos.json')); assert len(d['series']) == 12, d.keys()"
       - name: Revisar el archivo de contratos
         run: uv run python -c "import json; d = json.load(open('dashboard/data/contratos.json')); assert d['resumen'][0]['contratos'] == 302, d['resumen'][0]"
+      - name: Revisar el archivo del cruce con el DENUE
+        run: uv run python -c "import json; d = json.load(open('dashboard/data/proveedores.json')); assert d['establecimientos'] == 412 and d['resumen'][0]['empresas_en_denue'] == 92, d['resumen'][0]"
 
   dag:
     name: El DAG carga en Airflow

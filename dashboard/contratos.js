@@ -1,5 +1,7 @@
 // Página de contratos: lee data/contratos.json (lo genera `datos-mx exportar`)
-// y dibuja el resumen, la gráfica mensual y los dos rankings. Sin librerías.
+// y dibuja el resumen, la gráfica mensual y los dos rankings. Si además existe
+// data/proveedores.json, agrega lo que el DENUE dice de las empresas
+// proveedoras. Sin librerías.
 "use strict";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -17,7 +19,7 @@ const GRUPOS = [
   },
 ];
 
-const estado = { datos: null, anio: "todos" };
+const estado = { datos: null, denue: null, anio: "todos" };
 
 // ---------- Formato ----------
 
@@ -376,12 +378,106 @@ function dibujarRankings() {
   });
 }
 
+// ---------- Proveedores en el DENUE ----------
+
+const porciento = (parte, total) => (total ? (parte / total) * 100 : 0);
+
+// Tres barras de 0 a 100%: qué parte de las empresas, de sus contratos y de
+// su monto se pudo encontrar en el DENUE. Es lo primero que hay que saber para
+// leer las gráficas que siguen, porque solo hablan de esa parte.
+function dibujarCobertura(resumen) {
+  const nodo = figura("grafica-cobertura", "Empresas proveedoras encontradas en el DENUE");
+  nodo.querySelector(".grafica-subtitulo").textContent =
+    "El DENUE es el directorio de negocios del INEGI. Las empresas se buscan por su razón social; las personas físicas no se buscan";
+  const filas = [
+    {
+      nombre: "De las empresas",
+      valor: porciento(resumen.empresas_en_denue, resumen.empresas),
+      detalle: `${numero(resumen.empresas_en_denue)} de ${numero(resumen.empresas)} empresas`,
+    },
+    {
+      nombre: "De sus contratos",
+      valor: porciento(resumen.contratos_en_denue, resumen.contratos),
+      detalle: `${numero(resumen.contratos_en_denue)} de ${numero(resumen.contratos)} contratos`,
+    },
+    {
+      nombre: "De su monto contratado",
+      valor: porciento(resumen.importe_en_denue, resumen.importe_mxn_real),
+      detalle: `${pesosTexto(resumen.importe_en_denue)} de ${pesosTexto(resumen.importe_mxn_real)}`,
+    },
+  ];
+  const lista = crear("ul", { class: "barras" });
+  for (const fila of filas) {
+    const item = crear("li", { class: "barra-fila" });
+    const pista = crear("div", { class: "barra-pista barra-pista-total" });
+    pista.append(crear("div", { class: "barra-marca", style: `width:${fila.valor.toFixed(2)}%` }));
+    const texto = crear("span", { class: "barra-nombre" }, fila.nombre);
+    const valor = crear("div", { class: "barra-medida" });
+    valor.append(pista, crear("span", { class: "barra-valor" }, `${numero(fila.valor, 1)}% · ${fila.detalle}`));
+    item.append(texto, valor);
+    lista.append(item);
+  }
+  nodo.querySelector(".cuerpo").replaceChildren(lista);
+  tabla(nodo, ["Medida", "Encontrado en el DENUE", "Detalle"], filas.map((fila) => [fila.nombre, `${numero(fila.valor, 1)}%`, fila.detalle]));
+}
+
+function dibujarDenue() {
+  const denue = estado.denue;
+  if (!denue) return;
+  const clave = estado.anio === "todos" ? null : Number(estado.anio);
+  const resumen = denue.resumen.find((fila) => fila.anio === clave);
+  if (!resumen) return;
+  dibujarCobertura(resumen);
+
+  const periodo = estado.anio === "todos" ? "todos los años" : estado.anio;
+  const alcance = `Solo empresas encontradas en el DENUE, en miles de millones de pesos constantes (mmdp), ${periodo}`;
+  const detalle = (fila) => [
+    [pesosTexto(fila.importe_mxn_real), "contratados"],
+    [numero(fila.empresas), "empresas"],
+    [numero(fila.contratos), "contratos"],
+  ];
+  const columnas = (primera) => [
+    [primera, (fila) => fila.nombre],
+    ["Monto", (fila) => mmdp(fila.importe_mxn_real, 2)],
+    ["Empresas", (fila) => numero(fila.empresas)],
+    ["Contratos", (fila) => numero(fila.contratos)],
+  ];
+  dibujarRanking({
+    id: "grafica-sectores",
+    titulo: "A qué se dedican las empresas proveedoras",
+    subtitulo: `Sector de la mayoría de sus establecimientos. ${alcance}`,
+    filas: denue.sectores[estado.anio] || [],
+    nombre: (fila) => fila.nombre,
+    detalle,
+    columnas: columnas("Sector"),
+  });
+  dibujarRanking({
+    id: "grafica-entidades",
+    titulo: "Dónde están las empresas proveedoras",
+    subtitulo: `Entidad de sus establecimientos; las que tienen locales en más de una se agrupan aparte. ${alcance}`,
+    filas: denue.entidades[estado.anio] || [],
+    nombre: (fila) => fila.nombre,
+    detalle,
+    columnas: columnas("Entidad"),
+  });
+  dibujarRanking({
+    id: "grafica-tamanos",
+    titulo: "De qué tamaño son las empresas proveedoras",
+    subtitulo: `Personal de su establecimiento más grande. ${alcance}`,
+    filas: denue.tamanos[estado.anio] || [],
+    nombre: (fila) => fila.nombre,
+    detalle,
+    columnas: columnas("Personal ocupado"),
+  });
+}
+
 // ---------- Arranque ----------
 
 function dibujarTodo() {
   dibujarTarjetas();
   dibujarMensual();
   dibujarRankings();
+  dibujarDenue();
 }
 
 function armarFiltro() {
@@ -425,6 +521,32 @@ async function iniciar() {
     "y los contratos en dólares se convierten con el tipo de cambio FIX del día de inicio (ambos de Banxico). " +
     `${numero(total.contratos_sin_convertir)} contratos en otras monedas o sin fecha válida no entran en los montos. ` +
     "Las personas físicas se cuentan en los totales, pero no se listan por nombre ni se publica su RFC.";
+
+  // El cruce con el DENUE es opcional: sin su archivo, la página se queda con
+  // lo de ComprasMX.
+  try {
+    const respuesta = await fetch("data/proveedores.json", { cache: "no-cache" });
+    if (respuesta.ok) estado.denue = await respuesta.json();
+  } catch (error) {
+    estado.denue = null;
+  }
+  if (estado.denue) {
+    const denue = estado.denue;
+    const [anioEdicion, mesEdicion] = denue.edicion.split("-").map(Number);
+    const edicion = fmtMes.format(Date.UTC(anioEdicion, mesEdicion - 1, 1));
+    const nota = document.getElementById("nota-denue");
+    nota.append(
+      crear("strong", {}, "Fuente:"),
+      " INEGI, Directorio Estadístico Nacional de Unidades Económicas (DENUE), ",
+      crear("a", { href: denue.fuente_url }, `edición de ${edicion}`),
+      `, con ${numero(denue.establecimientos)} establecimientos. ` +
+        "El cruce con los proveedores es un cálculo propio: compara la razón social de cada empresa con la que publica el DENUE, " +
+        `que solo la trae en ${numero(denue.establecimientos_con_razon_social)} establecimientos. ` +
+        `Así se ligaron ${numero(denue.establecimientos_de_proveedores)} establecimientos a empresas proveedoras. ` +
+        "Una empresa que no aparece puede existir con otro nombre o no tener un local registrado.",
+    );
+    nota.hidden = false;
+  }
 
   armarFiltro();
   dibujarTodo();
