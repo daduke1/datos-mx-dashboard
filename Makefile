@@ -1,4 +1,4 @@
-.PHONY: instalar demo todo historia test lint formato dashboard airflow limpiar
+.PHONY: instalar demo todo historia contratos test lint formato dashboard airflow limpiar
 
 instalar:  ## Crea el entorno e instala todo
 	uv sync --all-extras
@@ -11,6 +11,11 @@ todo:  ## Corre el pipeline con datos reales (necesita BANXICO_TOKEN e INEGI_TOK
 
 historia:  ## Carga toda la historia desde 1969
 	uv run --env-file .env datos-mx todo --desde 1969-01-01
+
+contratos:  ## Baja los contratos de ComprasMX (640 MB) y reconstruye todo
+	uv run datos-mx comprasmx
+	uv run datos-mx transformar
+	uv run datos-mx exportar
 
 test:  ## Tests de Python
 	uv run pytest
